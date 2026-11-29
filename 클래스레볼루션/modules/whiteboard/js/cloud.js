@@ -1,4 +1,3 @@
-import {completeReachedAutomaticGoals} from '../score/goal-model.js?v=goal-status-1';
 import {uid} from './constants.js';
 import {applyOperation, boardPages, newBoard, validView, validViewState} from './cloud-model.js?v=goal-status-1';
 import {applyScoreOperation} from './shared-score.js?v=goal-status-1';
@@ -43,15 +42,15 @@ export class CloudBoard {
     this.config = config;
   }
 
-  ref(...parts) {return this.fs.doc(this.db, 'wbBoards', this.options.boardId, ...parts);}
-  collection(...parts) {return this.fs.collection(this.db, 'wbBoards', this.options.boardId, ...parts);}
+  ref(...parts) {return this.fs.doc(this.db, 'cr2WbBoards', this.options.boardId, ...parts);}
+  collection(...parts) {return this.fs.collection(this.db, 'cr2WbBoards', this.options.boardId, ...parts);}
   get deviceId() {return this.user?.uid;}
 
   async create(config, label, pages, score) {
     await this.authenticate(parseFirebaseConfig(config));
     const options = {config:this.config, boardId:uid(), label, initial:true};
     const {fs, db, deviceId} = this;
-    const board = fs.doc(db, 'wbBoards', options.boardId);
+    const board = fs.doc(db, 'cr2WbBoards', options.boardId);
     const batch = fs.writeBatch(db);
     batch.set(board, {owner:deviceId, head:0, created:fs.serverTimestamp()});
     batch.set(fs.doc(board, 'devices', deviceId), {label, joined:fs.serverTimestamp()});
@@ -83,7 +82,7 @@ export class CloudBoard {
     try {
       await this.authenticate(parseFirebaseConfig(config));
       const {fs, db, deviceId} = this;
-      const device = fs.doc(db, 'wbBoards', boardId, 'devices', deviceId);
+      const device = fs.doc(db, 'cr2WbBoards', boardId, 'devices', deviceId);
       await fs.runTransaction(db, async tx => {
         if (!(await tx.get(device)).exists()) {
           tx.set(device, {label, joined:fs.serverTimestamp(), inviteToken:token});
@@ -129,7 +128,7 @@ export class CloudBoard {
     await this.authenticate(parseFirebaseConfig(options.config));
     const {fs, db, deviceId} = this;
     const code = uid().replaceAll('-', '').slice(0, 20).toUpperCase();
-    const reference = fs.doc(db, 'wbBoards', options.boardId, 'requests', code);
+    const reference = fs.doc(db, 'cr2WbBoards', options.boardId, 'requests', code);
     await fs.setDoc(reference, {deviceId, label, created:fs.serverTimestamp()});
     const request = {options:{config:this.config,boardId:options.boardId,label}, code};
     await this.store.setMeta('cloudRequest', request);
@@ -141,7 +140,7 @@ export class CloudBoard {
     this.cancelApproval();
     this.approvalRequest = request;
     const {fs, db, deviceId} = this;
-    this.stopApproval = fs.onSnapshot(fs.doc(db, 'wbBoards', request.options.boardId, 'requests', request.code), {includeMetadataChanges:true}, async snapshot => {
+    this.stopApproval = fs.onSnapshot(fs.doc(db, 'cr2WbBoards', request.options.boardId, 'requests', request.code), {includeMetadataChanges:true}, async snapshot => {
       if (!this.connecting && this.approvalRequest === request && isReady(snapshot)
         && snapshot.data().approved === true && snapshot.data().deviceId === deviceId) {
         try {
@@ -297,7 +296,7 @@ export class CloudBoard {
 
   projectedScore(drafts = []) {
     const board = {score:structuredClone(this.state.score)};
-    if (board.score) completeReachedAutomaticGoals(board.score.state);
+    // 점수판 기능 제외 (클래스레볼루션2 점수 엔진 사용)
     const seen = new Set();
     for (const operation of this.pending.values()) {
       if (operation.kind.startsWith('score-')) {

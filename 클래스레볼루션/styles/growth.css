@@ -1,0 +1,1006 @@
+/* 학급점수 화면 — 원본 비율 복원 + 10점 단위 페이지 통째 스크롤(100점 단위 배경·나뭇가지 루프) + 일체형 황금알 입력 팝업 */
+
+.growth-world {
+  --tree-w: 132px;
+  --track-top: 138px;
+  --track-right: 28px;
+  --track-w: 18px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #38d3f2;
+}
+
+/* ============================================================
+   1. 스크롤되는 월드 페이지 뷰포트 & 트랙 (하늘·오브젝트·기둥·나뭇가지·별눈금·초록줄기 일체형)
+   ============================================================ */
+.growth-pages-viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.growth-page-track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 상승 시 화면이 위에서 아래로 '털썩' 내려가는 바운스 전환 (전환 중에만 GPU 레이어 승격) */
+.growth-page-track.is-scrolling-down {
+  will-change: transform;
+  animation: growth-page-drop-thud 0.66s forwards;
+}
+
+@keyframes growth-page-drop-thud {
+  0%   { transform: translate3d(0, 0%, 0); animation-timing-function: cubic-bezier(0.32, 0, 0.68, 0.36); }
+  66%  { transform: translate3d(0, 100%, 0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
+  80%  { transform: translate3d(0, 102.8%, 0); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  91%  { transform: translate3d(0, 99.3%, 0); animation-timing-function: ease-out; }
+  100% { transform: translate3d(0, 100%, 0); }
+}
+
+/* 하강 시 화면이 아래에서 위로 '쑥' 올라가는 전환 */
+.growth-page-track.is-scrolling-up {
+  will-change: transform;
+  animation: growth-page-rise-whoosh 0.54s cubic-bezier(0.18, 0.88, 0.26, 1) forwards;
+}
+
+@keyframes growth-page-rise-whoosh {
+  0%   { transform: translate3d(0, 0%, 0); }
+  100% { transform: translate3d(0, -100%, 0); }
+}
+
+.growth-page-slide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+}
+.growth-page-slide.is-curr {
+  top: 0;
+}
+.growth-page-slide.is-above {
+  top: -100%;
+}
+.growth-page-slide.is-below {
+  top: 100%;
+}
+
+/* 페이지 내 하늘 배경 레이어 (평상시 정지, 100점 단위 century 테마 루프) */
+.growth-bg-layer {
+  position: absolute;
+  inset: 0 var(--tree-w) 0 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background-color: var(--sky-color, #38d3f2);
+}
+
+/* 털썩 바운스 오버슈트 순간에도 상단 경계 틈이 절대 비치지 않도록 위쪽 페이지 블리드 확장 */
+.growth-page-slide.is-above .growth-bg-layer,
+.growth-page-slide.is-above .growth-tree-trunk {
+  top: -48px;
+}
+.growth-page-slide.is-below .growth-bg-layer,
+.growth-page-slide.is-below .growth-tree-trunk {
+  bottom: -48px;
+}
+
+.growth-clouds-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.growth-page-slide.is-above .growth-clouds-layer {
+  top: 48px;
+}
+.growth-page-slide.is-below .growth-clouds-layer {
+  bottom: 48px;
+}
+.growth-static-cloud {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+}
+
+.growth-sky-sheet {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  /* 원본 1920x3240(화면 3장 높이) 배경을 아래(100%) → 중간(50%) → 위(0%) 3구간으로 정확히 분할 표시 */
+  background-size: 100% 300%;
+  background-position: center 100%;
+}
+.growth-page-slide.is-above .growth-sky-sheet {
+  top: 48px;
+}
+.growth-page-slide.is-below .growth-sky-sheet {
+  bottom: 48px;
+}
+
+/* 0점 미만 땅속 배경 */
+.growth-bg-layer[data-underground="true"] {
+  background-color: #5b3a24 !important;
+  background-image:
+    radial-gradient(ellipse 34px 20px at 14% 22%, rgba(42, 24, 13, 0.45) 0 98%, transparent 100%),
+    radial-gradient(ellipse 22px 14px at 31% 68%, rgba(122, 82, 52, 0.35) 0 98%, transparent 100%),
+    radial-gradient(ellipse 46px 26px at 66% 32%, rgba(42, 24, 13, 0.42) 0 98%, transparent 100%),
+    radial-gradient(ellipse 28px 18px at 82% 76%, rgba(115, 76, 48, 0.35) 0 98%, transparent 100%),
+    radial-gradient(ellipse 18px 12px at 48% 16%, rgba(36, 20, 10, 0.45) 0 98%, transparent 100%),
+    radial-gradient(ellipse 38px 22px at 22% 86%, rgba(42, 24, 13, 0.4) 0 98%, transparent 100%),
+    linear-gradient(180deg, #52331f 0%, #5e3d26 36%, #4e301d 70%, #5c3b24 100%);
+  background-size: 100% 420px;
+}
+.growth-bg-layer[data-underground="true"] .growth-sky-sheet,
+.growth-bg-layer[data-underground="true"] .growth-clouds-layer {
+  display: none;
+}
+
+/* 0~9점(decade === 0) 페이지 전용 마을 땅 */
+.growth-village-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 196px;
+  background: url('../assets/visuals/sp_board_sky_village.png') center bottom / 100% auto no-repeat;
+  pointer-events: none;
+}
+
+/* 페이지 내 우측 나무 기둥 배경 (원본 슬림 비율 132px, z-index: 3) */
+.growth-tree-trunk {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--tree-w);
+  background: #915f3c;
+  pointer-events: auto;
+  z-index: 3;
+}
+.growth-page-slide[data-underground="true"] .growth-tree-trunk {
+  background: #7c4e30;
+}
+
+/* 페이지 내 나뭇가지 오버레이 (원본 비율 0.50배 = 185x540, 기둥 좌측 경계 132px에 0px 오차 밀착, z-index: 4) */
+.tree-branch-overlay {
+  position: absolute;
+  top: 0;
+  right: 31.5px;
+  bottom: 0;
+  width: 185px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+.tree-branch-strip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 185px;
+  height: 100%;
+  background-repeat: repeat-y;
+  background-position: right bottom;
+  background-size: 185px 540px;
+}
+.growth-page-slide[data-underground="true"] .tree-branch-strip {
+  filter: sepia(0.85) hue-rotate(-32deg) saturate(1.2) brightness(0.68);
+}
+
+/* 페이지 내 얇은 갈색 별 눈금 홈 + 작은 별 + 목표 동그란 별 코인 + 얇은 초록 줄기 (z-index: 6) */
+.page-tree-groove {
+  position: absolute;
+  top: var(--track-top);
+  right: var(--track-right);
+  bottom: 0;
+  width: var(--track-w);
+  z-index: 6;
+  background: #764d31;
+  pointer-events: auto;
+}
+/* 스크롤 전환 중 위·아래 페이지 경계(0 ~ track-top 구간)에서도 갈색 홈이 끊기지 않고 하나로 이어지게 연장 */
+.page-tree-groove::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--track-top) - 48px);
+  bottom: -48px;
+  background: #764d31;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.page-fill-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 9px 9px 0 0;
+  z-index: 2;
+}
+
+/* 초록 줄기 (원본 실측 #8dd50f, 폭 18px로 슬림화, 지나간 별을 자연스럽게 덮음) */
+.page-tree-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  z-index: 2;
+  height: var(--fill-h, 4%);
+  background: #8dd50f;
+  border-radius: 9px 9px 0 0;
+  transition: height 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.page-stars-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 작고 단정한 원본 비율 별 눈금 (숨김 처리 없이 초록 바 z-index:2 / 새싹 알 z-index:10에 자연스럽게 덮임) */
+.tree-tick-star {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  width: 13px;
+  height: 12.5px;
+  background-image: url('../assets/visuals/sp_board_tree.png');
+  background-size: 361.7px 316.5px;
+  background-position: -5.65px -6.22px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 학급 목표가 걸려 있는 눈금의 동그란 별 코인 장식 (sp_board_tree.png x=0, y=100, w=42, h=46 → 0.62배 26x28.5px) */
+.tree-tick-goal-coin {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  width: 26px;
+  height: 28.5px;
+  background-image: url('../assets/visuals/sp_board_tree.png');
+  background-size: 396.8px 347.2px;
+  background-position: 0 -62px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 1;
+}
+.tree-tick-goal-coin.is-covered {
+  display: none;
+}
+
+/* ============================================================
+   2. 스크롤되지 않는 고정 UI 레이어 (별길 · 큰 황금알 · 제목 · 작은 황금알 · 나뭇잎 배너)
+   ============================================================ */
+
+/* 좌측 하늘 위 고정 UI 영역 (한마디 + 별길 + 큰 황금알 + 으쓱/머쓱 점수, z-index: 10) */
+.growth-sky-area {
+  position: absolute;
+  inset: 0 var(--tree-w) 0 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 78px 76px 56px 40px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.motto-bar,
+.star-way-board,
+.big-egg-btn {
+  pointer-events: auto;
+}
+
+/* 상단 우리 반의 한 마디 */
+.motto-bar {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, calc(100% - 140px));
+  z-index: 4;
+}
+
+.motto-display {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 22px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.36);
+  color: #1c5566;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background 0.14s;
+}
+.motto-display:hover { background: rgba(255, 255, 255, 0.54); }
+.growth-world[data-dark-sky="true"] .motto-display {
+  background: rgba(255, 255, 255, 0.18);
+  color: #f3f7ff;
+}
+
+.motto-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 18px;
+  border-radius: 7px;
+  border: 2px solid #fff;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1a4757;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+
+/* 중앙 별길 보드 (bg-class-clouds-way.png 1500x660 원본 비율 고정 + 여유 있는 스케일) */
+.star-way-wrap {
+  position: relative;
+  width: 1120px;
+  transform: scale(var(--star-scale, 1));
+  transform-origin: center center;
+}
+
+.star-way-board {
+  position: relative;
+  width: 1120px;
+  height: 493px;
+  background: url('../assets/visuals/bg-class-clouds-way.png') center / 100% 100% no-repeat;
+}
+
+/* 별 모양 정중앙 캐릭터 배치 + 이름은 별 바깥 아래 표시 */
+.way-star-actor {
+  position: absolute;
+  transform: translate(-50%, -62%);
+  width: 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+.way-star-actor.is-arriving {
+  animation: actor-pop 0.34s cubic-bezier(0.22, 1.25, 0.4, 1);
+}
+.way-star-actor img {
+  width: 94px;
+  height: 118px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.12));
+}
+.way-star-actor .avatar-fx-sprite {
+  width: 94px;
+  height: 118px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.14));
+}
+.way-actor-name {
+  position: absolute;
+  top: 112%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #1c2429;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  line-height: 1.2;
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.65);
+}
+.growth-world[data-dark-sky="true"] .way-actor-name {
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+
+@keyframes actor-pop {
+  from { opacity: 0; transform: translate(-50%, -78%) scale(0.75); }
+  to { opacity: 1; transform: translate(-50%, -62%) scale(1); }
+}
+
+/* 우하단 대형 황금알 & 원본 비율에 맞춘 내부 점수 숫자 */
+.big-egg-btn {
+  position: absolute;
+  left: 91.9%;
+  top: 75.2%;
+  transform: translate(-50%, -48%);
+  width: 158px;
+  height: 192px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  transition: transform 0.15s;
+}
+.big-egg-btn:hover { transform: translate(-50%, -50%) scale(1.04); }
+
+.big-egg-num {
+  color: #693f06;
+  font-size: 62px;
+  font-weight: 900;
+  line-height: 1;
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  letter-spacing: -0.03em;
+}
+.big-egg-num[data-long="true"] {
+  font-size: 48px;
+}
+
+.big-egg-plus {
+  position: absolute;
+  right: 0px;
+  bottom: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffdf73 0%, #ffbf33 65%, #f59c14 100%);
+  border: 2px solid #f0950e;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 8px rgba(140, 74, 0, 0.25);
+}
+.big-egg-plus::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background-image: url('../assets/visuals/sp_board_tree.png');
+  background-size: 469px 410.7px;
+  background-position: -381.3px -102.7px;
+  background-repeat: no-repeat;
+}
+
+/* 큰 황금알 아래 으쓱(파란 별) · 머쓱(빨간 구름) 집계 — 원본 실측 비율(원형 42px + 숫자 32px) */
+.growth-totals-row {
+  position: absolute;
+  right: 8px;
+  bottom: -62px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.total-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 32px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 5px rgba(15, 62, 82, 0.25);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.growth-totals-row .sp-star-blue {
+  width: 42px;
+  height: 42px;
+  background-size: 1072.6px 374.8px;
+  background-position: -904.6px -45.2px;
+}
+.growth-totals-row .sp-cloud-red {
+  width: 42px;
+  height: 42px;
+  background-size: 1072.6px 374.8px;
+  background-position: -975.7px -32.3px;
+}
+
+/* 고정 UI: 나무 트랙 위를 매끄럽게 오르내리는 작은 새싹황금알 (개별 별 바운스 제거, z-index: 11) */
+.tree-climber-layer {
+  position: absolute;
+  top: var(--track-top);
+  right: var(--track-right);
+  bottom: 0;
+  width: var(--track-w);
+  pointer-events: none;
+  z-index: 11;
+}
+
+.tree-climber-egg {
+  position: absolute;
+  left: 50%;
+  bottom: var(--egg-bottom, 4%);
+  transform: translate(-50%, 50%);
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  z-index: 10;
+  transition: bottom 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.tree-climber-egg.is-instant {
+  transition: none !important;
+}
+.tree-climber-egg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* sp_board_tree.png x=50, y=0, w=88, h=96 → 0.5909배 (52x56.7) */
+  background: url('../assets/visuals/sp_board_tree.png') -29.55px 0 / 378.2px 330.9px no-repeat;
+}
+.tree-climber-num {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  font-weight: 900;
+  color: #5f3905;
+  margin-top: -6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 고정 UI: 우상단 초록 나뭇잎 목표 배너 (원본처럼 위쪽이 살짝 잘린 배치 top: -22px, z-index: 12) */
+.goal-leaf-banner {
+  position: absolute;
+  top: -22px;
+  right: 0;
+  z-index: 12;
+  width: 257px;
+  height: 162px;
+  padding: 22px 15px 8px 42px;
+  /* sp_board_tree.png leafBanner x=143, y=0, w=367, h=231 → 0.70배 (256.9x161.7) */
+  background: url('../assets/visuals/sp_board_tree.png') -100.1px 0 / 448px 392px no-repeat;
+  color: #fff;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: filter 0.15s;
+}
+.goal-leaf-banner:hover { filter: brightness(1.03); }
+
+.goal-leaf-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.goal-leaf-sub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #b7dd69;
+  white-space: nowrap;
+  line-height: 1;
+}
+.goal-leaf-sub strong {
+  font-size: 28px;
+  font-weight: 900;
+  color: #e4ea36;
+  line-height: 1;
+  margin: -1px 1px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* sp_board_tree.png 내 첫 줄 다음목표 전용 황금알 스프라이트 (x=0, y=50, w=38, h=44 → 0.66배 25x29px) */
+.sp-goal-next-egg {
+  display: inline-block;
+  width: 25px;
+  height: 29px;
+  flex-shrink: 0;
+  background-image: url('../assets/visuals/sp_board_tree.png');
+  background-size: 422.4px 369.6px;
+  background-position: 0 -33px;
+  background-repeat: no-repeat;
+}
+
+.goal-leaf-reward {
+  max-width: 196px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #d9ee9a;
+  text-align: right;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  max-height: calc(1.3em * 2);
+}
+
+/* 배너 호버 또는 클릭 시 원본 2줄 메뉴 전환 */
+.goal-leaf-menu {
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding-right: 2px;
+}
+.goal-leaf-banner:hover .goal-leaf-content,
+.goal-leaf-banner.is-menu-open .goal-leaf-content {
+  display: none;
+}
+.goal-leaf-banner:hover .goal-leaf-menu,
+.goal-leaf-banner.is-menu-open .goal-leaf-menu {
+  display: flex;
+}
+.goal-leaf-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: #fff;
+  font-size: 15.5px;
+  font-weight: 800;
+  padding: 2px 0;
+  text-align: right;
+  white-space: nowrap;
+  transition: transform 0.12s, color 0.12s;
+}
+.goal-leaf-menu-btn:hover {
+  color: #fff278;
+  transform: translateX(-2px);
+}
+
+.sp-leaf-gear-orig {
+  display: inline-block;
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+  background-image: url('../assets/visuals/sp_board_tree.png');
+  background-size: 432.9px 378.8px;
+  background-position: -310.5px -168.5px;
+  background-repeat: no-repeat;
+}
+
+.sp-leaf-pencil-orig {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  background-image: url('../assets/visuals/sp_board_tree.png');
+  background-size: 440px 385px;
+  background-position: -41.25px -95.56px;
+  background-repeat: no-repeat;
+}
+
+/* ============================================================
+   3. 황금알 직접 부여 팝업 (+ / 숫자 / - 수직 중심선 일치 + 테두리 없는 일체형 키보드 입력)
+   ============================================================ */
+.egg-popup-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 640;
+  background: rgba(8, 28, 36, 0.68);
+  animation: fade-in 0.14s ease-out;
+}
+.egg-adjust-popup {
+  position: absolute;
+  right: 76px;
+  bottom: 18px;
+  width: 318px;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: var(--shadow-lg);
+  padding: 32px 24px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.egg-popup-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 24px;
+  line-height: 1;
+  color: #b0a99f;
+}
+.egg-popup-close:hover { color: #544b3d; }
+
+.egg-stepper-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #ebebeb;
+  display: grid;
+  place-items: center;
+  transition: transform 0.1s, background 0.12s;
+}
+.egg-stepper-btn:hover { background: #dfdfdf; transform: scale(1.05); }
+.egg-stepper-btn:active { transform: scale(0.96); }
+
+/* sp_board_tree.png 실측: popupPlus(1,201,30,30), popupMinus(85,201,36,10) → 0.84배 */
+.egg-stepper-btn.plus::before {
+  content: "";
+  width: 25.2px;
+  height: 25.2px;
+  background: url('../assets/visuals/sp_board_tree.png') -0.84px -168.84px / 537.6px 470.4px no-repeat;
+}
+.egg-stepper-btn.minus::before {
+  content: "";
+  width: 30.24px;
+  height: 8.4px;
+  background: url('../assets/visuals/sp_board_tree.png') -71.4px -168.84px / 537.6px 470.4px no-repeat;
+}
+
+/* 1fr auto 1fr 대칭 3열 그리드: 좌우 글자 길이와 무관하게 가운데 숫자가 정확히 팝업 수직 중앙선(50%)에 정렬됨 */
+.egg-stepper-val {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  column-gap: 14px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #5b3a08;
+  white-space: nowrap;
+}
+.egg-stepper-label-left {
+  justify-self: end;
+}
+.egg-stepper-label-right {
+  justify-self: start;
+}
+
+/* 숫자 표시와 시각적으로 100% 동일한 무테두리 인라인 키보드 입력창 */
+.egg-delta-input {
+  justify-self: center;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  width: 1.25ch;
+  min-width: 1.1ch;
+  max-width: 5.2ch;
+  text-align: center;
+  font-family: inherit;
+  font-size: 54px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #7b4a06;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+  caret-color: #7b4a06;
+  appearance: none;
+  cursor: text;
+}
+.egg-delta-input::selection {
+  background: rgba(255, 216, 59, 0.38);
+}
+.egg-delta-input.is-pos {
+  color: #2486d0;
+  caret-color: #2486d0;
+}
+.egg-delta-input.is-neg {
+  color: #e23c56;
+  caret-color: #e23c56;
+}
+
+.egg-popup-meta {
+  text-align: center;
+  font-size: 14px;
+  color: #7d6d58;
+  line-height: 1.6;
+  margin-top: 2px;
+}
+.egg-popup-meta strong { color: #5b3b0f; font-weight: 800; }
+
+.egg-apply-btn {
+  width: 168px;
+  height: 46px;
+  border-radius: 5px;
+  background: #cfcfcf;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  transition: background 0.14s, filter 0.14s;
+}
+.egg-apply-btn.is-pos { background: #1e88e5; }
+.egg-apply-btn.is-neg { background: #e8445c; }
+.egg-apply-btn:not(:disabled):hover { filter: brightness(1.06); }
+
+/* ============================================================
+   4. 목표 설정 모달 (원본 다크 그레이 모달)
+   ============================================================ */
+.goals-modal-card {
+  position: relative;
+  width: 680px;
+  background: #5a5a5a;
+  color: #fff;
+  border-radius: 14px;
+  padding: 26px 32px 24px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.goals-modal-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #f4f4f4;
+}
+.goals-col-heads {
+  display: grid;
+  grid-template-columns: 128px 1fr 68px;
+  gap: 10px;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffdc4d;
+  padding: 0 2px;
+}
+.goals-col-heads span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.goals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.goal-slot-empty {
+  display: grid;
+  grid-template-columns: 128px 1fr 68px;
+  gap: 10px;
+  height: 38px;
+}
+.goal-slot-empty i {
+  display: block;
+  border-radius: 4px;
+  background: #7c7c7c;
+}
+.goal-slot-add {
+  display: grid;
+  grid-template-columns: 128px 1fr 68px;
+  gap: 10px;
+  height: 38px;
+}
+.goal-slot-add-pad {
+  border-radius: 4px;
+  background: #7c7c7c;
+}
+.goal-add-row-btn {
+  width: 100%;
+  height: 38px;
+  border-radius: 4px;
+  background: #878787;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.goal-add-row-btn:hover { background: #989898; }
+
+.goal-row {
+  display: grid;
+  grid-template-columns: 128px 1fr 68px;
+  gap: 10px;
+  align-items: center;
+  height: 40px;
+}
+.goal-row.is-editing {
+  background: #ffd83b;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  height: 46px;
+  border-radius: 5px;
+}
+.goal-row-cell {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 4px;
+  background: #fff;
+  color: #4b4235;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.goal-row-cell.is-num { justify-content: center; font-variant-numeric: tabular-nums; }
+.goal-row.is-achieved .goal-row-cell { background: #e8f5e1; color: #366824; }
+
+.goal-row input {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 0;
+  background: #fff;
+  color: #3a3228;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+.goal-row input[type="number"] { text-align: center; }
+
+.goal-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.goal-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 900;
+  color: #d6d6d6;
+  background: rgba(255, 255, 255, 0.12);
+}
+.goal-icon-btn:hover { background: rgba(255, 255, 255, 0.28); color: #fff; }
+.goal-icon-btn.is-confirm { background: #f2ae1c; color: #fff; }
+.goal-icon-btn.is-cancel { background: #e59819; color: #fff; }
+
+.goals-modal-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.goal-saved-toast {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 300px;
+  padding: 24px 20px 20px;
+  border-radius: 6px;
+  background: #36b891;
+  color: #fff;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  z-index: 10;
+}
+.goal-saved-toast p {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.goal-saved-toast button {
+  padding: 6px 20px;
+  border-radius: 4px;
+  background: #fff;
+  color: #2f8d71;
+  font-size: 14px;
+  font-weight: 800;
+}

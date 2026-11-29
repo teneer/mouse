@@ -352,7 +352,7 @@ export function wireCloudUI({cloud,files,openModal,notify,flush,pages,current,us
     $('devicePairCode').hidden = false;
     text('deviceMessage','먼저 연결한 기기에서 이 코드를 10분 안에 승인해 주세요.');
   }
-  if (location.hash.startsWith('#WB5.')) {
+  if (location.hash.startsWith('#CR2WB.')) {
     try {
       readDeviceKey(location.href);
       $('deviceJoinKey').value = location.hash.slice(1);

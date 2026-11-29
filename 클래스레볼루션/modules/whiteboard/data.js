@@ -2,12 +2,11 @@ import {applyOperation,boardPages,newBoard} from './js/cloud-model.js?v=goal-sta
 import {reorderPages} from './js/board-navigation.js';
 import {uid, clone} from './js/constants.js';
 import {resolvePageWrite} from './js/conflicts.js';
-const SCOPE = new URL('.', location.href).pathname;
-const DB_NAME = `WhiteboardPagesDB:${SCOPE}`;
-export const SIGNAL_KEY = `whiteboard-pages-signal:${SCOPE}`;
+const DB_NAME = 'ClassRev2WhiteboardDB';
+export const SIGNAL_KEY = 'cr2-wb-signal';
 const VIEW_SIGNAL_KEY = SIGNAL_KEY + ':view';
-export const CHANNEL_NAME = `whiteboard-pages:${SCOPE}`;
-export const SESSION_KEY = `whiteboard-pages-session:${SCOPE}`;
+export const CHANNEL_NAME = 'cr2-wb-channel';
+export const SESSION_KEY = 'cr2-wb-session';
 export class BoardStore {
   async open() {
     this.db = await new Promise((resolve, reject) => {

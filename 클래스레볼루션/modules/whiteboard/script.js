@@ -1,4 +1,3 @@
-import {mountGoalCelebration} from './score/goal-celebration.js';
 import {acquireTabIdentity} from './js/tab-identity.js';
 import {activeView,wireViewTabs} from './js/view-tabs.js?v=device-guide-1';
 import {setBoardIcon} from './js/board-icons.js?v=emoji-1';
@@ -12,7 +11,6 @@ import {QUICK_DEFAULTS,SIZE_DEFAULTS,TEXT_TYPES,targets,applyAppearance,orderedT
 import {loadCanvas,makeThumbnail} from './js/previews.js';
 import {assetReferences, prepareFiles, BoardFiles, readDataURL} from './js/files.js';
 import {CloudBoard} from './js/cloud.js?v=device-guide-1';
-import {wireScoreSync} from './js/score-sync.js?v=celebration-1';
 import {boardPages, pagePatch, pageTitle, validViewState} from './js/cloud-model.js?v=goal-status-1';
 import {wireCloudUI} from './js/cloud-ui.js?v=device-guide-1';
 import {validateContent} from './js/validation.js';
@@ -27,12 +25,12 @@ const MAX_PAGES=10;
 function readPreference(key) {try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
 function writePreference(key,value) {try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
 const isColor=value=>typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value);
-const priorColor=parseQuickColors(JSON.stringify(readPreference('wb42.quickColors'))).find(color=>!QUICK_DEFAULTS.includes(color));
-const shared={color:'#000000',level:3,favoriteColor:readPreference('wb42.favoriteColor')??priorColor,
-  favoriteSize:normalizeFavoriteSize(readPreference('wb42.favoriteSize'))};
+const priorColor=parseQuickColors(JSON.stringify(readPreference('cr2.wb.quickColors'))).find(color=>!QUICK_DEFAULTS.includes(color));
+const shared={color:'#000000',level:3,favoriteColor:readPreference('cr2.wb.favoriteColor')??priorColor,
+  favoriteSize:normalizeFavoriteSize(readPreference('cr2.wb.favoriteSize'))};
 let favoriteDraft, favoriteColorDraft, favoriteSizeEnabled, textPropsTarget, contextTextTarget;
-let textBoxDefaults=normalizeTextBoxStyle(readPreference('wb50.textBoxDefaults'));
-let favoriteBackground=readPreference('wb42.favoriteBackground'), localView, pageListGeneration=0, renamePageId=null;
+let textBoxDefaults=normalizeTextBoxStyle(readPreference('cr2.wb.textBoxDefaults'));
+let favoriteBackground=readPreference('cr2.wb.favoriteBackground'), localView, pageListGeneration=0, renamePageId=null;
 let groupSession=null,suppressSelection=false;
 let cloud, boardFiles, cloudUI, cloudBase, reloadLocalAfterDisconnect, cloudRefresh=false, cloudRefreshTimer, viewTimer, applyingView=false;
 let cancelledText=false, cloudHistory=null, seenView=null;
@@ -605,8 +603,8 @@ function wireAppearanceSettings() {
   $('saveFavorites').onclick=()=>{
     shared.favoriteColor=favoriteColorDraft??'';
     shared.favoriteSize=favoriteSizeEnabled?{...favoriteDraft}:null;
-    writePreference('wb42.favoriteColor',shared.favoriteColor);
-    writePreference('wb42.favoriteSize',shared.favoriteSize);
+    writePreference('cr2.wb.favoriteColor',shared.favoriteColor);
+    writePreference('cr2.wb.favoriteSize',shared.favoriteSize);
     if(shared.level===6 && !shared.favoriteSize)shared.level=3;
     syncSharedUI();
     closeModal('sharedSettingsModal');
@@ -682,7 +680,7 @@ function wireBackgroundSettings() {
   $('contextCopy').onclick=()=>{closeContext();void clipboard.copy();};
   $('contextLoad').onclick=()=>{closeContext();$('loadGeneralBtn').click();};
   $('saveBackgroundColor').onclick=()=>{
-    favoriteBackground=$('pageBgInput').value;writePreference('wb42.favoriteBackground',favoriteBackground);
+    favoriteBackground=$('pageBgInput').value;writePreference('cr2.wb.favoriteBackground',favoriteBackground);
     c.backgroundColor=favoriteBackground;c.requestRenderAll();changed();renderBackgroundColors();
   };
   const previewPattern=()=>{
@@ -731,7 +729,7 @@ function saveTextProps(event){
     target.setCoords();c.requestRenderAll();changed();
   }else{
     textBoxDefaults=style;
-    writePreference('wb50.textBoxDefaults',style);
+    writePreference('cr2.wb.textBoxDefaults',style);
   }
   closeModal('textPropsModal');
 }
@@ -1204,9 +1202,17 @@ const boardViewportHeight=()=>Math.max(1,Math.round($('canvas-container').getBou
 function resizeBoardViewport(){
   // 점수판은 원래 칠판 위에 나타나는 고정 패널이다.
   // 캔버스 전체 크기와 viewportTransform은 점수판 ON/OFF와 무관하다.
+  // 만능칠판 뷰가 숨김(display:none) 상태일 때 0x0 -> 1x1로 캔버스가 축소되어 먹통이 되는 현상 방어
   if(!c)return;
-  const width=boardViewportWidth(),height=boardViewportHeight();
-  if(c.width===width&&c.height===height)return;
+  const rawRect=$('canvas-container')?.getBoundingClientRect();
+  const rawW=Math.round(rawRect?.width||innerWidth||0);
+  const rawH=Math.round(rawRect?.height||innerHeight||0);
+  if(rawW<80||rawH<80)return;
+  const width=rawW,height=rawH;
+  if(c.width===width&&c.height===height){
+    c.calcOffset();
+    return;
+  }
   const vt=c.viewportTransform.slice();
   c.setDimensions({width,height});
   c.setViewportTransform(vt);
@@ -1327,8 +1333,8 @@ async function boot() {
   c.on('selection:created',updateHistory);c.on('selection:updated',updateHistory);c.on('selection:cleared',updateHistory);
   c.on('text:editing:exited',()=>{if(cancelledText)return;if(groupSession)closeGroupSession();else changed();flush().then(()=>{if(cloudActive())requestCloudRefresh();else return applyLocalView();}).catch(fail);});
 
-  wireUI();setupIntegratedScorePanel();
-  let scoreSync;
+  wireUI();
+  const scoreSync={snapshot:async()=>null,refresh:()=>{},restoreLocal:async()=>{},ready:async()=>{}};
   const useLocal = async()=>{
     await scoreSync.restoreLocal().catch(fail);
     clearTimeout(viewTimer);seenView=null;cloudHistory=null;
@@ -1342,7 +1348,6 @@ async function boot() {
     view:()=>{requestCloudRefresh();tabViews?.render();},error:fail,
     status:()=>{cloudUI?.status();scoreSync?.refresh();tabViews?.refresh();},approved:()=>cloudUI?.approved(),waiting:code=>cloudUI?.waiting(code)
   });
-  scoreSync=wireScoreSync($('scoreFrame'),cloud,store,notify);
   cloudUI=wireCloudUI({cloud,files:boardFiles,openModal,notify,flush,scoreSync,
     finishEdits:async()=>{
       c.getActiveObject()?.exitEditing?.();
@@ -1366,5 +1371,180 @@ async function boot() {
   reconnect.catch(fail).finally(()=>scoreSync.ready().catch(fail));
   if (navigator.onLine === false) cloud.setOffline();
   window.addEventListener('offline',()=>cloud.setOffline());
+
+  // 클래스레볼루션2 부모 앱에서 학생 과제 이미지(개별/다중/전체) 수신 브리지
+  window.addEventListener('message', async (ev) => {
+    const msg = ev.data;
+    if (!msg || msg.type !== 'cr2-wb-import-images' || !Array.isArray(msg.items) || msg.items.length === 0) return;
+    try {
+      const files = [];
+      for (const item of msg.items) {
+        if (!item?.dataUrl) continue;
+        const resp = await fetch(item.dataUrl);
+        const blob = await resp.blob();
+        const safeName = String(item.name || `student_${files.length + 1}.png`);
+        files.push(new File([blob], safeName, { type: blob.type || 'image/png' }));
+      }
+      if (files.length > 0) {
+        await importFiles(files);
+        notify(`${files.length}개의 과제 이미지를 불러왔습니다.`);
+      }
+    } catch (err) {
+      fail(err);
+    }
+  });
+  if (typeof ResizeObserver !== 'undefined' && $('canvas-container')) {
+    new ResizeObserver(() => {
+      resizeBoardViewport();
+    }).observe($('canvas-container'));
+  }
+  try { window.parent?.postMessage({ type: 'cr2-wb-ready' }, '*'); } catch {}
 }
 boot().catch(error=>{console.error(error);const hint=location.protocol==='file:'?' 파일을 직접 열지 말고 HTTPS 배포 주소 또는 localhost에서 실행해주세요.':'';const fatal=$('fatalError');if(fatal){fatal.textContent=`앱을 시작하지 못했습니다. ${error.message}${hint}`;fatal.hidden=false;}status('시작 실패','error');});
+
+/* 클래스레볼루션2 하단바 끝내기 · 도구 메뉴 브리지 */
+(function initCr2ToolbarBridge() {
+  const exitBtn = document.getElementById('cr2ExitBoardBtn');
+  const toolsBtn = document.getElementById('cr2ToolsBtn');
+  const toolsMenu = document.getElementById('cr2ToolsMenu');
+  if (exitBtn) {
+    exitBtn.addEventListener('click', () => {
+      try { window.parent.postMessage({ type: 'cr2-wb-action', action: 'exit' }, '*'); } catch {}
+    });
+  }
+  if (toolsBtn && toolsMenu) {
+    const setMenuOpen = (open) => {
+      toolsMenu.hidden = !open;
+      toolsBtn.classList.toggle('is-open', open);
+      toolsBtn.setAttribute('aria-expanded', String(open));
+    };
+    toolsBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      setMenuOpen(toolsMenu.hidden);
+    });
+    toolsMenu.querySelectorAll('[data-cr2-tool]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const action = btn.dataset.cr2Tool;
+        try { window.parent.postMessage({ type: 'cr2-wb-action', action }, '*'); } catch {}
+        if (action === 'score-plus' || action === 'score-minus') {
+          setMenuOpen(false);
+        }
+      });
+    });
+    document.addEventListener('pointerdown', (ev) => {
+      if (!toolsMenu.hidden && !toolsMenu.contains(ev.target) && ev.target !== toolsBtn) {
+        setMenuOpen(false);
+      }
+    });
+    window.addEventListener('message', (ev) => {
+      if (ev.data?.type !== 'cr2-wb-state') return;
+      const { openPanelKind, openPanels, scoreOverlayMode } = ev.data;
+      const openSet = new Set(Array.isArray(openPanels) ? openPanels : (openPanelKind ? [openPanelKind] : []));
+      toolsMenu.querySelectorAll('[data-cr2-tool]').forEach((btn) => {
+        const act = btn.dataset.cr2Tool;
+        if (act === 'toggle-tree') {
+          const isOn = scoreOverlayMode === 'tree' || scoreOverlayMode === 'board6';
+          btn.classList.toggle('is-active', isOn);
+          btn.textContent = scoreOverlayMode === 'tree'
+            ? '🥚 나무 ON'
+            : scoreOverlayMode === 'board6'
+              ? '📊 점수판 ON'
+              : '🥚 학급점수';
+          return;
+        }
+        const on =
+          (act === 'panel-students' && openSet.has('students')) ||
+          (act === 'panel-seats' && openSet.has('seats')) ||
+          (act === 'panel-selfcheck' && openSet.has('selfcheck')) ||
+          (act === 'panel-timer' && openSet.has('timer'));
+        btn.classList.toggle('is-active', on);
+      });
+    });
+  }
+
+  // 실제 하단바(#toolbar) 및 열린 팝업/모달 좌표를 부모창에 전달해 나무·점수판이 하단바·더보기·모달을 가리지 않도록 처리
+  const POPUP_IDS = ['cr2ToolsMenu', 'moreSettings', 'pageList', 'colorPalette', 'sizePalette', 'viewSyncMenu', 'objectContextMenu'];
+  const reportToolbarRect = () => {
+    if (window.innerWidth < 80 || window.innerHeight < 80) return;
+    const bar = document.getElementById('toolbar');
+    const wrap = document.getElementById('toolbarWrapper');
+    if (!bar) return;
+    const isHidden = !wrap || wrap.classList.contains('hidden') || bar.hidden || bar.offsetHeight === 0 || getComputedStyle(bar).display === 'none';
+    const r = isHidden ? { left: 0, top: 0, right: 0, bottom: 0 } : bar.getBoundingClientRect();
+    const barRect = { left: Math.floor(r.left), top: Math.floor(r.top), right: Math.ceil(r.right), bottom: Math.ceil(r.bottom) };
+    const popupRects = [];
+    for (const pid of POPUP_IDS) {
+      const el = document.getElementById(pid);
+      if (!el || el.hidden || el.offsetWidth === 0 || el.offsetHeight === 0 || getComputedStyle(el).display === 'none') continue;
+      const pr = el.getBoundingClientRect();
+      const pb = barRect.bottom > barRect.top ? Math.min(Math.ceil(pr.bottom), barRect.top) : Math.ceil(pr.bottom);
+      if (Math.ceil(pr.right) > Math.floor(pr.left) && pb > Math.floor(pr.top)) {
+        popupRects.push({ left: Math.floor(pr.left), top: Math.floor(pr.top), right: Math.ceil(pr.right), bottom: pb });
+      }
+    }
+    try {
+      window.parent.postMessage({
+        type: 'cr2-wb-toolbar-rect',
+        rect: barRect,
+        popupRects,
+        iframeModalOpen: modalOpen(),
+      }, '*');
+    } catch {}
+  };
+
+  let uiMutationRaf = 0;
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (uiMutationRaf) return;
+      uiMutationRaf = requestAnimationFrame(() => {
+        uiMutationRaf = 0;
+        reportToolbarRect();
+      });
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
+  }
+
+  // 해상도·디스플레이 배율(125%/150% 등)에 따라 하단바 버튼이 바를 넘지 않도록 자동 비율 스케일링
+  const fitBottomToolbar = () => {
+    if (window.innerWidth < 80 || window.innerHeight < 80) return;
+    const scaleWrap = document.getElementById('toolbarScaleWrap');
+    const bar = document.getElementById('toolbar');
+    if (!scaleWrap || !bar) return;
+    scaleWrap.style.transform = 'translateX(-50%) scale(1)';
+    const naturalW = Math.ceil(bar.scrollWidth || bar.getBoundingClientRect().width || 0);
+    const availW = Math.max(320, window.innerWidth - 16);
+    const scale = naturalW > availW ? Math.max(0.5, availW / naturalW) : 1;
+    scaleWrap.style.transform = `translateX(-50%) scale(${scale.toFixed(4)})`;
+    updateFeedbackPosition();
+    reportToolbarRect();
+  };
+
+  window.addEventListener('message', (ev) => {
+    if (ev.data?.type === 'cr2-wb-activated') {
+      requestAnimationFrame(() => {
+        resizeBoardViewport();
+        if (c) { c.calcOffset(); c.requestRenderAll(); }
+        fitBottomToolbar();
+      });
+      setTimeout(() => {
+        resizeBoardViewport();
+        if (c) { c.calcOffset(); c.requestRenderAll(); }
+        fitBottomToolbar();
+      }, 120);
+    }
+  });
+
+  window.addEventListener('resize', fitBottomToolbar);
+  const hideBtn = document.getElementById('toolbarHideBtn');
+  if (hideBtn) hideBtn.addEventListener('click', () => setTimeout(fitBottomToolbar, 260));
+  if (typeof ResizeObserver !== 'undefined') {
+    const bar = document.getElementById('toolbar');
+    if (bar) new ResizeObserver(() => requestAnimationFrame(fitBottomToolbar)).observe(bar);
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(fitBottomToolbar).catch(() => {});
+  }
+  requestAnimationFrame(fitBottomToolbar);
+  setTimeout(fitBottomToolbar, 150);
+  setTimeout(fitBottomToolbar, 600);
+})();

@@ -37,7 +37,7 @@ export function readInvite(value) {
   return {config:parseFirebaseConfig(input.config), boardId:input.boardId};
 }
 
-const deviceKeyPrefix = 'WB5.';
+const deviceKeyPrefix = 'CR2WB.';
 const deviceInvitePattern = /^[0-9a-f]{48}$/;
 
 export function encodeDeviceKey(settings, token) {
@@ -57,7 +57,7 @@ export function readDeviceKey(source) {
   try {
     const value = source.trim();
     const key = value.startsWith(deviceKeyPrefix) ? value : new URL(value).hash.slice(1);
-    if (!/^WB5\.[a-z\d_-]{1,1500}$/i.test(key) || !key.startsWith(deviceKeyPrefix)) throw Error();
+    if (!/^CR2WB\.[a-z\d_-]{1,1500}$/i.test(key) || !key.startsWith(deviceKeyPrefix)) throw Error();
     const input = JSON.parse(atob(key.slice(deviceKeyPrefix.length).replaceAll('-', '+').replaceAll('_', '/')));
     if (typeof input.boardId !== 'string' || !/^[a-z0-9_-]{20,128}$/i.test(input.boardId)
       || typeof input.token !== 'string' || !deviceInvitePattern.test(input.token)) throw Error();
