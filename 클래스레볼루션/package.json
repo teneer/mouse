@@ -1,0 +1,13 @@
+{
+  "name": "classroom-lesson-service",
+  "private": true,
+  "type": "module",
+  "main": "운영/functions.mjs",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  }
+}

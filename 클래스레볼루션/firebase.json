@@ -1,0 +1,30 @@
+{
+  "functions": [
+    {
+      "source": ".",
+      "codebase": "classroom-lessons",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug*.log",
+        "assets",
+        "js",
+        "styles",
+        "modules",
+        "docs",
+        "*.html",
+        "*.cmd",
+        "교실서버.mjs",
+        "**/*.test.mjs",
+        "운영/파일저장소.mjs",
+        "운영/provision.mjs"
+      ]
+    }
+  ],
+  "firestore": [
+    {
+      "database": "classroom-runtime",
+      "rules": "운영/firestore.rules"
+    }
+  ]
+}

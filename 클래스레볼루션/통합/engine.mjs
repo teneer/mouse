@@ -52,7 +52,7 @@ const live = (s) => {
   return r;
 };
 const voter = (s, key) => find(s.students, key);
-export function apply(s, actor, op, p = {}) {
+export function apply(s, actor, op, p = {}, { storedFile = false } = {}) {
   const teacher = actor === "teacher";
   if (!teacher) voter(s, actor);
   if (!["answer", "praise", "react", "selfPresentation"].includes(op))
@@ -392,9 +392,10 @@ export function apply(s, actor, op, p = {}) {
       else if (r.kind === "text") v = label(v);
       else if (r.kind === "practice") {
         check(
-          typeof v === "string" &&
+          (typeof v === "string" &&
             /^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/=]+$/.test(v) &&
-            v.length < 3000000,
+            v.length < 3000000) ||
+            (storedFile && typeof v?.fileId === "string"),
           "2 MB 이하 PNG 또는 JPEG를 제출하세요.",
         );
       } else if (r.kind === "sticker") {

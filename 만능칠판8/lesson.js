@@ -1,3 +1,4 @@
+import { serviceUrl } from "../클래스레볼루션/통합/runtime-url.mjs";
 const token =
   location.hash.slice(1) || sessionStorage.getItem("board-lesson-access");
 const frame = document.querySelector("#scoreFrame");
@@ -21,7 +22,7 @@ if (token) {
 
   const sync = async () => {
     try {
-      const res = await fetch("/api/state", {
+      const res = await fetch(serviceUrl(token, "state"), {
         headers: { Authorization: "Bearer " + token },
       });
       if (!res.ok) throw Error();
@@ -154,7 +155,6 @@ if (token) {
     } catch {
       last = "";
       layer.hidden = true;
-
     }
   };
   sync();
@@ -162,7 +162,7 @@ if (token) {
 }
 
 if (!token && frame) {
-  const { roster } = await import('../클래스레볼루션/통합/checks.js');
+  const { roster } = await import("../클래스레볼루션/통합/checks.js");
   const refresh = async () => {
     const render = frame.contentWindow?.showClassroomScores;
     if (render) render(await roster());

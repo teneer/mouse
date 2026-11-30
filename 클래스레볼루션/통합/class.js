@@ -1,3 +1,4 @@
+import { decodeAccess, serviceUrl } from "./runtime-url.mjs";
 import { roster, checks } from "./checks.js";
 const root = document.querySelector("#app"),
   status = document.querySelector("#status"),
@@ -77,7 +78,7 @@ const name = (k) =>
   data.state.peers?.find((x) => x.id === k)?.name ||
   k;
 async function api(path, body) {
-  const r = await fetch("/api/" + path, {
+  const r = await fetch(serviceUrl(token, path), {
     headers: {
       Authorization: "Bearer " + token,
       "Content-Type": "application/json",
@@ -492,6 +493,13 @@ function records(s) {
                       ? JSON.stringify(r.answers[k].value)
                       : (r.answers[k]?.value ?? "미응답"),
                 ) +
+                (r.answers[k]?.value?.fileId
+                  ? btn(
+                      "storedFile",
+                      "결과 이미지 받기",
+                      r.answers[k].value.fileId,
+                    )
+                  : "") +
                 "</p>",
             )
             .join("") +
@@ -624,7 +632,9 @@ function student(s) {
     return (
       "<h2>" +
       esc(r.title) +
-      "</h2><p>교실 PC에 제출되었습니다.</p>" +
+      (decodeAccess(token)
+        ? "</h2><p>수업 서버에 제출되었습니다.</p>"
+        : "</h2><p>교실 PC에 제출되었습니다.</p>") +
       (r.correct === null ? "" : "<p>" + (r.correct ? "정답" : "오답") + "</p>")
     );
   if (r.until && Date.now() >= r.until)
@@ -715,7 +725,7 @@ document.addEventListener("change", async (e) => {
   if (!field || !e.target.files?.length) return;
   const file = e.target.files[0];
   try {
-    const r = await fetch("/api/media", {
+    const r = await fetch(serviceUrl(token, "media"), {
       method: "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": file.type },
       body: file,
@@ -730,7 +740,7 @@ document.addEventListener("change", async (e) => {
           : file.type.startsWith("video")
             ? "video"
             : "image";
-    status.textContent = "교실 PC에 자료 저장됨";
+    status.textContent = "파일 저장소에 자료 저장됨";
   } catch (err) {
     status.textContent = err.message;
   }
@@ -828,15 +838,47 @@ document.addEventListener("click", async (e) => {
         correct: val("correct"),
         url: val("practiceUrl"),
       });
-    else if (op === "capture") {
+    else if (op === "storedFile") {
+      const response = await fetch(
+        serviceUrl(token, "files/" + encodeURIComponent(v)),
+        { headers: { Authorization: "Bearer " + token } },
+      );
+      if (!response.ok) throw Error("파일 저장소에 연결할 수 없습니다.");
+      const blob = await response.blob();
+      download(
+        "실습결과-" + v + (blob.type === "image/jpeg" ? ".jpg" : ".png"),
+        blob,
+        blob.type,
+      );
+    } else if (op === "capture") {
       const f = document.querySelector("#capture").files[0];
       if (!f || f.size > 2097152) throw Error("2 MB 이하 이미지를 선택하세요.");
-      const value = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(f);
-      });
+      let value;
+      if (decodeAccess(token)) {
+        const response = await fetch(
+          serviceUrl(
+            token,
+            "media?session=" + encodeURIComponent(s.session.id),
+          ),
+          {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + token,
+              "Content-Type": f.type,
+            },
+            body: f,
+          },
+        );
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error);
+        value = { fileId: result.fileId };
+      } else
+        value = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(f);
+        });
       await post("answer", { session: s.session.id, value });
     } else if (op === "schedule")
       await post("roleSchedule", {
@@ -982,11 +1024,30 @@ setInterval(async () => {
     syncing = false;
   }
 }, 2500);
-refresh(true).catch(
-  () =>
-    (status.textContent =
-      "교실서버가 출력한 교사용 주소 또는 교사가 발급한 학생 주소로 접속하세요."),
-);
+if (!token) {
+  root.innerHTML =
+    '<form><h2>수업 연결</h2><label>학급 전용 접속 링크<input id="access-link" type="password" autocomplete="off" required></label><button>연결</button></form>';
+  root.querySelector("form").onsubmit = (event) => {
+    event.preventDefault();
+    try {
+      const input = val("access-link").trim();
+      const access = input.startsWith("FB1.")
+        ? input
+        : new URL(input).hash.slice(1);
+      if (!decodeAccess(access))
+        throw Error("교사가 발급한 Firebase 수업 링크를 입력하세요.");
+      location.replace(location.pathname + "#" + access);
+      location.reload();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  };
+} else
+  refresh(true).catch(
+    () =>
+      (status.textContent =
+        "학급 전용 Firebase 접속 링크를 여세요. 학생 링크는 교사의 관리 화면에서 발급합니다. 로컬 시험 환경에서는 터미널의 주소를 사용하세요."),
+  );
 setInterval(() => {
   if (!busy && token) refresh().catch((e) => (status.textContent = e.message));
 }, 1500);

@@ -1,0 +1,7 @@
+node_modules/
+.firebase/
+.env
+.env.*
+.secret.local
+firebase-debug*.log
+firestore-debug*.log
