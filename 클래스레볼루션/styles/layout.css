@@ -319,6 +319,7 @@ body.is-whiteboard-fullscreen .fx-stage {
 }
 
 .rail-btn {
+  text-decoration: none;
   position: relative;
   width: 54px;
   min-height: clamp(30px, 4.7vh, 43px);
