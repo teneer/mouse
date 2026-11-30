@@ -1887,6 +1887,7 @@ export function openCloudDriveSettingsModal(onUpdated) {
       </div>
       <div class="dialog-body" style="max-height:76vh;overflow-y:auto;">
         <div class="asg-subpanel">
+          <p><a href="통합/firebase-admin.html">온라인 교생쌤 · 통합 수업 Firebase 연결 관리</a></p>
           <h4>1. 서버(Firebase) 연결 — 관리페이지에서만 설정하면 학생페이지 자동 접속</h4>
           <p class="asg-hint">기존 만능칠판과 데이터는 100% 분리(<code>cr2Classes</code> 컬렉션)됩니다. 연결 후 생성되는 <strong>학생 접속 링크</strong>를 배포하면 학생은 서버 설정 없이 바로 로그인합니다.</p>
           <textarea id="cfg-fb-json" rows="4" placeholder='Firebase 웹 앱 설정(firebaseConfig)을 붙여넣으세요. 예: {"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'>${cfg.firebaseConfig ? escapeHtml(JSON.stringify(cfg.firebaseConfig, null, 2)) : ''}</textarea>

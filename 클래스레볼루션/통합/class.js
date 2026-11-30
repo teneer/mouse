@@ -15,11 +15,12 @@ const token =
   location.hash.slice(1) || sessionStorage.getItem("class-access") || "";
 if (token) {
   sessionStorage.setItem("class-access", token);
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + location.search);
 }
 let data,
   actor,
-  tab = "",
+  tab =
+    new URLSearchParams(location.search).get("tab") === "manage" ? "관리" : "",
   selected = "",
   activity = crypto.randomUUID(),
   latest = "",
@@ -260,6 +261,7 @@ function recognition(s) {
 function manage(s) {
   return (
     "<section>" +
+    '<h3>Firebase 수업 서버</h3><p><a href="firebase-admin.html">연결 설정 및 안내</a></p></section><section>' +
     btn("roster", "이 브라우저의 기존 학급 명단·점수 가져오기") +
     "<p>학생에게 본인의 링크만 전달하세요.</p>" +
     s.students
@@ -1026,7 +1028,7 @@ setInterval(async () => {
 }, 2500);
 if (!token) {
   root.innerHTML =
-    '<form><h2>수업 연결</h2><label>학급 전용 접속 링크<input id="access-link" type="password" autocomplete="off" required></label><button>연결</button></form>';
+    '<p><a href="firebase-admin.html">관리자 · Firebase 연결 설정 및 안내</a></p><form><h2>수업 연결</h2><label>학급 전용 접속 링크<input id="access-link" type="password" autocomplete="off" required></label><button>연결</button></form>';
   root.querySelector("form").onsubmit = (event) => {
     event.preventDefault();
     try {
