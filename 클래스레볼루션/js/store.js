@@ -244,6 +244,53 @@ class AppStore {
     });
   }
 
+  async initTeacherCloud() {
+    const {openTeacherStore}=await import('./teacher-cloud.js');
+    const remote=await openTeacherStore();
+    let record=await remote.read();
+    if(!record){
+      if(!window.confirm('첫 연결입니다. 이 브라우저의 학급을 교사용 Firebase에 등록할까요?'))throw Error('학급 등록을 취소했습니다.');
+      await this.init();
+      try{record={version:await remote.save(this.state,0),state:this.state};}
+      catch(error){record=await remote.read();if(!record)throw error;}
+    }
+    this.remote=remote;
+    this.cloudQueue=Promise.resolve();
+    this._applyCloud(record);
+    remote.listen(version=>{
+      if(version<=this.cloudVersion)return;
+      this._queueCloud(async()=>{if(version>this.cloudVersion)this._applyCloud(await remote.read());}).catch(e=>console.error(e));
+    },error=>window.alert('학급 동기화가 중단되었습니다. '+error.message));
+    return this.state;
+  }
+
+  _applyCloud(record){
+    this.cloudVersion=record.version;
+    this.state=this._ensureShape({...record.state,cloudConfig:{}});
+    this._emit();
+  }
+
+  _queueCloud(operation){
+    const result=this.cloudQueue.then(operation);
+    this.cloudQueue=result.catch(()=>{});
+    return result;
+  }
+
+  _updateCloud(mutator){
+    return this._queueCloud(async()=>{
+      const next=structuredClone(this.state);
+      const result=mutator(next);
+      try{
+        const version=await this.remote.save(next,this.cloudVersion);
+        this._applyCloud({state:next,version});
+      }catch(error){
+        try{const latest=await this.remote.read();if(latest)this._applyCloud(latest);}catch{}
+        window.alert('학급 변경을 저장하지 못했습니다. '+error.message);throw error;
+      }
+      return result;
+    });
+  }
+
   async init() {
     this.db = await this._openDB();
     const saved = await this._readDB();
@@ -412,6 +459,7 @@ class AppStore {
 
   /** 체크표 지급처럼 동일 원본을 두 탭에서 동시에 처리할 수 있는 경우 */
   async updateLatest(mutator) {
+    if(this.remote)return this._updateCloud(mutator);
     if (!this.db) throw new Error('체크표 점수 지급에는 IndexedDB 저장소 연결이 필요합니다.');
     const next = await new Promise((resolve, reject) => {
       const tx = this.db.transaction(STORE_NAME, 'readwrite');
@@ -436,6 +484,7 @@ class AppStore {
 
   /** 상태 변경 및 저장 + 타 탭 브로드캐스트 */
   async update(mutator, broadcastEvent = null) {
+    if(this.remote)return this._updateCloud(mutator);
     const result = mutator(this.state);
     await this._writeDB(this.state);
     this._emit();
@@ -466,6 +515,7 @@ class AppStore {
   }
 
   async _reloadFromStorage() {
+    if(this.remote)return;
     const latest = await this._readDB();
     if (latest && latest.schemaVersion === 1) {
       this.state = this._ensureShape(latest);
@@ -494,6 +544,7 @@ class AppStore {
     if (!payload || !Array.isArray(payload.students) || !payload.classInfo) {
       throw new Error('클래스123 복원 백업 형식과 맞지 않습니다.');
     }
+    if(this.remote)return this._updateCloud(next=>{for(const key of Object.keys(next))delete next[key];Object.assign(next,this._ensureShape(payload));});
     this.state = this._ensureShape(payload);
     await this._writeDB(this.state);
     this._emit();
@@ -503,6 +554,7 @@ class AppStore {
   }
 
   async resetToDemo() {
+    if(this.remote)return this._updateCloud(next=>{for(const key of Object.keys(next))delete next[key];Object.assign(next,createDefaultState());});
     this.state = createDefaultState();
     await this._writeDB(this.state);
     this._emit();

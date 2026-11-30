@@ -146,7 +146,12 @@ function closeSettingsDialog() {
 }
 
 async function bootstrap() {
-  await store.init();
+  if(new URLSearchParams(location.search).get('classroom')==='1'){
+    try{await store.initTeacherCloud();}catch(error){const message=document.createElement('p');message.textContent=error.message;const back=document.createElement('a');back.href='index.html';back.textContent='학급 홈으로';document.body.replaceChildren(message,back);return;}
+    const settings=document.querySelector('#cloud-home-link');
+    settings.textContent='교사 로그아웃';
+    settings.onclick=async e=>{e.preventDefault();await (await import('./teacher-cloud.js')).logout();location.replace('index.html');};
+  }else await store.init();
   setActiveModeProvider(() => currentMode);
   setStudentsNavigator((mode, opts) => switchMode(mode, opts));
   setWhiteboardNavigator((mode, opts) => switchMode(mode, opts));
@@ -181,7 +186,7 @@ async function bootstrap() {
   });
 
   // 저장된 서버 연결이 있으면 백그라운드 자동 복원
-  initTeacherCloudAutoConnect();
+  if(!store.remote)initTeacherCloudAutoConnect();
 
   // 다른 탭에서 온 실시간 동기화 이벤트
   store.onRemoteSync((ev) => {
