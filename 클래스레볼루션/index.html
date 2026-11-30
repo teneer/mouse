@@ -78,9 +78,10 @@
                 <i class="sp-icon sp-sprout-green" aria-hidden="true"></i>
                 <span class="rail-label">점수관리</span>
               </button>
-              <button class="rail-btn" type="button" data-mode="whiteboard" title="만능칠판 6.0 (판서 · 페이지 · PDF/이미지 · 플로팅 패널)">
+              <a class="rail-btn" href="통합/index.html">통합 수업</a>
+              <button class="rail-btn" type="button" data-mode="whiteboard" title="만능칠판8 새 창">
                 <img class="rail-svg-icon" src="assets/visuals/icon-whiteboard.svg" alt="" width="24" height="24">
-                <span class="rail-label">만능칠판</span>
+                <span class="rail-label">만능칠판8</span>
               </button>
               <button class="rail-btn" type="button" data-mode="assignments" title="과제 · 워크시트 · 문항별 채점 · AI 퀴즈">
                 <img class="rail-svg-icon" src="assets/visuals/icon-assignment.svg" alt="" width="24" height="24">
@@ -203,7 +204,7 @@
       var mode = 'students';
       try {
         var saved = localStorage.getItem('class123_last_mode');
-        if (saved && map[saved]) mode = saved;
+        if (saved && saved !== 'whiteboard' && map[saved]) mode = saved;
       } catch (e) {}
       var viewEl = document.getElementById(map[mode]);
       if (viewEl) viewEl.classList.add('is-active');

@@ -68,7 +68,7 @@ function recordRecentReason(reasons, isPositive, reasonText) {
  * 선택 학생 일괄 점수 부여 (상점 또는 감점)
  * 모든 대상에게 동일한 사유와 동일한 변동량 적용
  */
-export async function applyStudentScoreBatch({ studentIds, delta, reason }) {
+export async function applyStudentScoreBatch({ studentIds, delta, reason, recognitionId = null }) {
   const numericDelta = Math.trunc(Number(delta));
   if (!numericDelta || !Array.isArray(studentIds) || studentIds.length === 0) {
     return null;
@@ -77,7 +77,9 @@ export async function applyStudentScoreBatch({ studentIds, delta, reason }) {
 
   let outcome = null;
 
-  await store.update((state) => {
+  const save = recognitionId ? store.updateLatest.bind(store) : store.update.bind(store);
+  await save((state) => {
+    if (recognitionId && state.recognitionPayments?.[recognitionId]) return;
     const targets = state.students.filter((s) => !s.trashed && studentIds.includes(s.id));
     if (targets.length === 0) return;
 
@@ -123,6 +125,11 @@ export async function applyStudentScoreBatch({ studentIds, delta, reason }) {
       studentNames: targets.map((t) => t.name),
       reverted: false,
     };
+    if (recognitionId) {
+      state.recognitionPayments ??= {};
+      state.recognitionPayments[recognitionId] = entry.id;
+      entry.recognitionId = recognitionId;
+    }
     state.history.unshift(entry);
     if (state.history.length > 500) state.history.length = 500;
 

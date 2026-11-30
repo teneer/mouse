@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>학급 점수판</title
+  ><style>
+    body {
+      font: clamp(16px, 3vw, 30px) system-ui;
+      background: #142a43;
+      color: white;
+      padding: 5%;
+    }
+    p {
+      background: #233f5f;
+      padding: 12px;
+      border-radius: 8px;
+    }
+  </style>
+  <h1>학급 점수판</h1>
+  <div id="values">교실 PC 연결 중</div>
+  <script type="module">
+    if (
+      !parent.sessionStorage.getItem("board-lesson-access") &&
+      !parent.location.hash
+    ) {
+      const { roster } = await import("../클래스레볼루션/통합/checks.js");
+      const render = async () => {
+        const state = await roster(),
+          box = document.querySelector("#values");
+        box.replaceChildren();
+        for (const x of [
+          { name: "학급 황금알", score: state.eggs },
+          ...state.groups,
+        ]) {
+          const p = document.createElement("p");
+          p.textContent = x.name + " · " + x.score;
+          box.append(p);
+        }
+      };
+      await render();
+      setInterval(render, 2000);
+    }
+  </script>
+</html>

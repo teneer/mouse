@@ -1,0 +1,992 @@
+import { roster, checks } from "./checks.js";
+const root = document.querySelector("#app"),
+  status = document.querySelector("#status"),
+  nav = document.querySelector("#nav");
+const esc = (x) =>
+  String(x ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const token =
+  location.hash.slice(1) || sessionStorage.getItem("class-access") || "";
+if (token) {
+  sessionStorage.setItem("class-access", token);
+  history.replaceState(null, "", location.pathname);
+}
+let data,
+  actor,
+  tab = "",
+  selected = "",
+  activity = crypto.randomUUID(),
+  latest = "",
+  busy = false,
+  studentScreen = "";
+const tabs = ["수업", "점수판", "체크판", "인정?", "성장", "기록", "관리"];
+const input = (key, title, type = "text", val = "") =>
+  "<label>" +
+  esc(title) +
+  '<input id="' +
+  key +
+  '" type="' +
+  type +
+  '" value="' +
+  esc(val) +
+  '"></label>';
+const opts = (rows, val = "") =>
+  rows
+    .map(
+      (x) =>
+        '<option value="' +
+        esc(x.id) +
+        '" ' +
+        (x.id === val ? "selected" : "") +
+        ">" +
+        esc(x.name) +
+        "</option>",
+    )
+    .join("");
+const select = (key, title, rows, val = "") =>
+  "<label>" +
+  title +
+  '<select id="' +
+  key +
+  '">' +
+  opts(rows, val) +
+  "</select></label>";
+const btn = (op, text, value = "") =>
+  '<button data-op="' +
+  op +
+  '" data-value="' +
+  esc(value) +
+  '">' +
+  esc(text) +
+  "</button>";
+const val = (k) => document.getElementById(k)?.value || "";
+const link = (url, text) =>
+  '<a target="_blank" rel="noopener" href="' +
+  esc(url) +
+  '">' +
+  esc(text) +
+  "</a>";
+const teacher = () => actor === "teacher";
+const name = (k) =>
+  data.state.students?.find((x) => x.id === k)?.name ||
+  data.state.peers?.find((x) => x.id === k)?.name ||
+  k;
+async function api(path, body) {
+  const r = await fetch("/api/" + path, {
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    method: body ? "POST" : "GET",
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await r.json();
+  if (!r.ok) throw Error(json.error);
+  return json;
+}
+async function post(op, p) {
+  await api("action", { op, p, request: crypto.randomUUID() });
+}
+function score(s) {
+  return (
+    "<h2>학급점수 · 황금알 " +
+    esc(s.eggs) +
+    '</h2><div class="grid">' +
+    s.groups
+      .map(
+        (g) =>
+          "<article>" + esc(g.name) + " <b>" + esc(g.score) + "</b></article>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function session(s) {
+  const r = s.sessions.find((x) => x.id === s.active);
+  return r
+    ? "<article><b>" +
+        esc(r.title) +
+        "</b> · 제출 " +
+        Object.keys(r.answers).length +
+        " / " +
+        r.targets.length +
+        " " +
+        btn("close", "활동 종료") +
+        "</article>"
+    : "";
+}
+function presenter(s) {
+  const history = (k) =>
+    s.sessions.filter((r) => r.kind === "presentation" && r.subject === k);
+  return (
+    '<section><h3>발표자</h3><div class="row">' +
+    s.students
+      .map((x) => {
+        const h = history(x.id);
+        return btn(
+          "pick",
+          x.number +
+            " " +
+            x.name +
+            " · 발표 " +
+            h.length +
+            " / 인정 " +
+            h.filter((r) => r.result === "O").length +
+            " / 불인정 " +
+            h.filter((r) => r.result === "X").length,
+          x.id,
+        );
+      })
+      .join("") +
+    btn("random", "발표자 추첨") +
+    "</div><b>" +
+    esc(selected ? name(selected) : "발표자를 선택하세요") +
+    "</b>" +
+    input("prompt", "발문", "text", "발표 평가") +
+    input("seconds", "제한 시간(초)", "number", 60) +
+    '<div class="controls"><div>' +
+    ["상", "중", "하"].map((x) => btn("oral", x, x)).join("") +
+    "</div><div>" +
+    ["O", "X", "인정?"].map((x) => btn("presentation", x, x)).join("") +
+    "</div></div></section>"
+  );
+}
+const asset = (field, title) =>
+  "<label>" + title + '<input type="file" data-asset="' + field + '"></label>';
+function lesson(s) {
+  return (
+    session(s) +
+    "<h2>수업 리모컨</h2>" +
+    link("../../만능칠판8/index.html#" + data.board, "만능칠판8 열기") +
+    "<section>" +
+    s.scenes
+      .map((x, i) =>
+        btn(
+          "navigate",
+          (i === s.scene ? "▶ " : "") + (x.optional ? "[선택] " : "") + x.title,
+          i,
+        ),
+      )
+      .join("") +
+    btn("pause", s.paused ? "수업 재개" : "교사 개입") +
+    btn("curtain", s.curtain ? "학생 화면 열기" : "학생 깜깜이") +
+    btn("endRun", "수업 종료") +
+    "</section><details><summary>장면 만들기</summary>" +
+    input("title", "장면 제목") +
+    input("text", "자료·대사") +
+    input("media", "학습자료 URL") +
+    asset("media", "PC 자료 선택") +
+    select(
+      "mediaType",
+      "자료 유형",
+      ["image", "video", "pdf", "youtube"].map((id) => ({ id, name: id })),
+    ) +
+    input("startSec", "영상 시작 초", "number", 0) +
+    input("endSec", "영상 종료 초 (0은 끝까지)", "number", 0) +
+    input("character", "캐릭터 이미지 URL") +
+    asset("character", "캐릭터 선택") +
+    input("audio", "대사 음성 URL") +
+    asset("audio", "음성 파일 선택") +
+    input("x", "캐릭터 가로 위치 (%)", "number", 75) +
+    input("y", "세로 위치 (%)", "number", 45) +
+    input("size", "크기 (%)", "number", 22) +
+    '<label><input id="optional" type="checkbox">선택 장면</label>' +
+    btn("scene", "장면 저장") +
+    btn("position", "현재 캐릭터 위치·크기 적용") +
+    "</details>" +
+    "<details><summary>수업 제작 · 패키지</summary><p>외부 제작용 프롬프트</p><blockquote>학년·교과·목표·수업 시간을 기준으로 장면 목록을 JSON으로 작성해 주세요. 각 장면에는 title, text, optional, media, mediaType, character, audio, cast를 넣으세요. cast에는 인물마다 name, role, line, poses(포즈 이미지 주소 배열), audio를 넣으세요. 기존 공통 음성과 새로 제작할 음성을 구분하고 교사가 검토할 발문·분기 조건을 제안하세요.</blockquote>" +
+    btn("planExport", "장면 JSON 내보내기") +
+    '<label>장면 패키지 가져오기<input type="file" id="planFile" accept=".json"></label></details><section>' +
+    (s.scenes[s.scene]?.cast || [])
+      .map((c, i) => btn("cue", c.name + " 호출", i))
+      .join("") +
+    btn("video", "영상 재생", "play") +
+    btn("video", "영상 정지", "pause") +
+    input("videoTime", "이동할 초", "number", 0) +
+    btn("video", "구간 이동", "seek") +
+    "</section>" +
+    presenter(s) +
+    "<section><h3>태블릿 발문</h3>" +
+    input("question", "질문") +
+    input("choices", "객관식 선택지 (|로 구분)") +
+    input("correct", "정답") +
+    btn("choice", "객관식 시작") +
+    btn("text", "서술형 시작") +
+    input("practiceUrl", "웹 실습 URL") +
+    btn("practice", "실습 · 결과 이미지 제출") +
+    "</section>"
+  );
+}
+function recognition(s) {
+  return (
+    session(s) +
+    presenter(s) +
+    "<section>" +
+    btn(
+      "selfAllowed",
+      s.selfVote ? "학생 자기 호출 끄기" : "학생 자기 호출 허용",
+    ) +
+    input("budget", "학생별 스티커 수", "number", 3) +
+    btn("sticker", "모둠 배분 시작") +
+    btn("role", "선택한 학생 역할 평가") +
+    btn("praise", "종례 칭찬 화면 열기") +
+    "</section>" +
+    s.praise
+      .map(
+        (x) =>
+          "<article>" +
+          esc(name(x.subject)) +
+          " · " +
+          esc(x.text) +
+          " · 인정 " +
+          Object.values(x.votes).filter((v) => v === "인정").length +
+          " / 불인정 " +
+          Object.values(x.votes).filter((v) => v === "불인정").length +
+          " " +
+          esc(x.result || "") +
+          btn("praiseYes", "교사 인정", x.id) +
+          btn("praiseNo", "교사 불인정", x.id) +
+          "</article>",
+      )
+      .join("")
+  );
+}
+function manage(s) {
+  return (
+    "<section>" +
+    btn("roster", "이 브라우저의 기존 학급 명단·점수 가져오기") +
+    "<p>학생에게 본인의 링크만 전달하세요.</p>" +
+    s.students
+      .map(
+        (x) =>
+          "<p>" +
+          link("index.html#" + data.tokens[x.id], x.name + " 수업 화면") +
+          "</p>",
+      )
+      .join("") +
+    "</section><section><h3>1인 1역</h3>" +
+    select("subject", "담당 학생", s.students) +
+    input("roleTitle", "역할") +
+    input("task", "수행 내용") +
+    "<fieldset><legend>평가 권한</legend>" +
+    s.students
+      .map(
+        (x) =>
+          '<label><input type="checkbox" name="ev" value="' +
+          esc(x.id) +
+          '">' +
+          esc(x.name) +
+          "</label>",
+      )
+      .join("") +
+    "</fieldset>" +
+    btn("saveRole", "역할 저장") +
+    input("at", "예약 시각", "datetime-local") +
+    btn("schedule", "평가 예약") +
+    (s.schedules || [])
+      .filter((x) => !x.done)
+      .map(
+        (x) =>
+          "<p>" +
+          esc(name(x.subject)) +
+          " " +
+          esc(new Date(x.at).toLocaleString()) +
+          btn("retrySchedule", "교사 실행", x.id) +
+          "</p>",
+      )
+      .join("") +
+    Object.entries(s.roles)
+      .map(
+        ([k, r]) =>
+          "<p>" +
+          esc(name(k)) +
+          " · " +
+          esc(r.title) +
+          " · " +
+          esc(r.task) +
+          "</p>",
+      )
+      .join("") +
+    "</section>"
+  );
+}
+function rules(s) {
+  const types = ["참여자", "대상자"].map((id) => ({ id, name: id }));
+  return (
+    "<details><summary>정산 기준 입력</summary><p>이번 활동의 기준과 지급량을 지정하세요. 지급 단위는 인정점수입니다.</p>" +
+    select("basis", "분모", types) +
+    input("minimum", "필요 인정 인원", "number") +
+    input("reward", "발표 인정", "number") +
+    input("unanimous", "만장일치", "number") +
+    '<label><input type="checkbox" id="stack">만장일치와 기본 보상 합산</label>' +
+    input("match", "청중 일치", "number") +
+    input("miss", "불일치 감점량", "number") +
+    input("silent", "미응답 감점량", "number") +
+    btn("settle", "선택 발표 정산") +
+    "<hr>" +
+    select(
+      "card",
+      "칭찬 카드",
+      s.praise.map((c) => ({ id: c.id, name: c.text })),
+    ) +
+    input("participation", "최소 참여 인원", "number") +
+    input("cap", "불인정 상한 (%)", "number") +
+    input("bonus", "일치 보너스", "number") +
+    btn("praiseSettle", "선택 칭찬 정산") +
+    "</details>"
+  );
+}
+function summary(r) {
+  const answers = Object.values(r.answers);
+  if (r.kind === "sticker") {
+    const counts = {};
+    for (const a of answers)
+      for (const [k, n] of Object.entries(a.value))
+        counts[k] = (counts[k] || 0) + Number(n);
+    return r.roster
+      .map((x) => esc(x.name) + " " + (counts[x.id] || 0) + "개")
+      .join(" · ");
+  }
+  if (r.kind === "role") {
+    const values = answers.map((a) => a.value);
+    let pairs = 0,
+      same = 0;
+    for (let i = 0; i < values.length; i++)
+      for (let j = i + 1; j < values.length; j++) {
+        pairs++;
+        if (values[i] === values[j]) same++;
+      }
+    return (
+      "평가자 쌍 일치 " +
+      same +
+      "/" +
+      pairs +
+      (r.result
+        ? " · 교사와 일치 " +
+          values.filter((v) => v === r.result).length +
+          "/" +
+          values.length
+        : "")
+    );
+  }
+  if (r.kind === "choice")
+    return (
+      "정답 " +
+      answers.filter((a) => a.correct).length +
+      " / 제출 " +
+      answers.length
+    );
+  return "";
+}
+function csv(s, student) {
+  const rows = [
+    [
+      "활동 ID",
+      "장면",
+      "학생 ID",
+      "학생 이름",
+      "기록 유형",
+      "발문",
+      "응답",
+      "정답",
+      "정오",
+      "시각",
+    ],
+  ];
+  for (const r of s.sessions) {
+    for (const k of r.targets) {
+      if (student && k !== student) continue;
+      const a = r.answers[k];
+      rows.push([
+        r.activity,
+        r.scene,
+        k,
+        r.roster.find((x) => x.id === k)?.name,
+        r.kind,
+        r.title,
+        r.kind === "practice" && a
+          ? "이미지 제출"
+          : typeof a?.value === "object"
+            ? JSON.stringify(a.value)
+            : (a?.value ?? "미응답"),
+        r.correct,
+        a?.correct ?? "",
+        a?.at ? new Date(a.at).toISOString() : "",
+      ]);
+    }
+  }
+  for (const x of s.ledger) {
+    if (student && x.student !== student) continue;
+    rows.push([
+      x.activity || x.session || x.card,
+      x.scene,
+      x.student,
+      name(x.student),
+      x.kind,
+      x.reason,
+      x.value,
+      "",
+      "",
+      new Date(x.at).toISOString(),
+    ]);
+  }
+  const q = (v) => {
+    let t = String(v ?? "");
+    if (/^[=+@-]/.test(t)) t = "'" + t;
+    return '"' + t.replaceAll('"', '""') + '"';
+  };
+  return "\uFEFF" + rows.map((row) => row.map(q).join(",")).join("\r\n");
+}
+function download(name, body, type) {
+  const url = URL.createObjectURL(new Blob([body], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function records(s) {
+  return (
+    select("filterStudent", "CSV 대상", [
+      { id: "", name: "학급 전체" },
+      ...s.students,
+    ]) +
+    btn("csv", "학습 기록 CSV") +
+    btn("export", "기록 JSON 내보내기") +
+    s.sessions
+      .slice()
+      .reverse()
+      .map(
+        (r) =>
+          "<article><b>" +
+          esc(r.title) +
+          "</b> · " +
+          esc(r.result || "") +
+          (r.recommendation
+            ? " · 추천 장면 " +
+              esc(s.scenes[r.recommendation.index]?.title) +
+              " (" +
+              r.recommendation.percent.toFixed(1) +
+              "%)"
+            : "") +
+          " · " +
+          (r.closed ? "마감" : "진행") +
+          "<p>" +
+          summary(r) +
+          "</p><details><summary>응답·미응답</summary>" +
+          r.targets
+            .map(
+              (k) =>
+                "<p>" +
+                esc(r.roster.find((x) => x.id === k)?.name || k) +
+                " · " +
+                esc(
+                  r.kind === "practice" && r.answers[k]
+                    ? "결과 이미지 제출됨"
+                    : typeof r.answers[k]?.value === "object"
+                      ? JSON.stringify(r.answers[k].value)
+                      : (r.answers[k]?.value ?? "미응답"),
+                ) +
+                "</p>",
+            )
+            .join("") +
+          "</details></article>",
+      )
+      .join("") +
+    s.ledger
+      .map(
+        (x) =>
+          "<p>" +
+          esc(name(x.student) || "") +
+          " · " +
+          esc(x.kind) +
+          " " +
+          esc(x.value) +
+          "</p>",
+      )
+      .join("") +
+    "<section><h3>평가 결과 기록</h3>" +
+    select(
+      "closed",
+      "마감 활동",
+      s.sessions
+        .filter((x) => x.closed)
+        .map((x) => ({ id: x.id, name: x.title })),
+    ) +
+    select("recipient", "학생", s.students) +
+    input("points", "인정점수", "number", 1) +
+    btn("recognition", "체크표에 인정점수 기록") +
+    btn("judge", "교사 최종 O", "O") +
+    btn("judge", "교사 최종 X", "X") +
+    input("threshold", "제출자 정답률 기준 (%)", "number", 70) +
+    select(
+      "high",
+      "기준 이상 장면",
+      s.scenes.map((x, i) => ({ id: i, name: x.title })),
+    ) +
+    select(
+      "low",
+      "기준 미달 장면",
+      s.scenes.map((x, i) => ({ id: i, name: x.title })),
+    ) +
+    btn("recommend", "분기 추천 확인") +
+    btn("approve", "추천 장면 승인") +
+    rules(s) +
+    "</section>"
+  );
+}
+function growth(s) {
+  return (
+    "<section>" +
+    select("recipient", "학생", s.students) +
+    select(
+      "type",
+      "보상 유형",
+      ["업적", "칭호", "아이템"].map((id) => ({ id, name: id })),
+    ) +
+    input("title", "이름") +
+    select(
+      "rarity",
+      "희귀도",
+      ["노말", "레어", "유니크", "레전더리"].map((id) => ({ id, name: id })),
+    ) +
+    btn("award", "교사 지급") +
+    "</section>" +
+    s.awards
+      .map(
+        (x) =>
+          "<article>" +
+          esc(name(x.student)) +
+          " · " +
+          esc(x.type) +
+          " · " +
+          esc(x.title) +
+          " · " +
+          esc(x.rarity) +
+          "</article>",
+      )
+      .join("")
+  );
+}
+function praise(s) {
+  return (
+    "<section><h3>우왕굳 ㅋㅋ</h3>" +
+    select(
+      "subject",
+      "칭찬할 학생",
+      s.peers.filter((x) => x.id !== actor),
+    ) +
+    input("praiseText", "모범 행동") +
+    btn("writePraise", "게시") +
+    "</section>" +
+    s.praise
+      .map(
+        (c) =>
+          "<article>" +
+          esc(name(c.subject)) +
+          " · " +
+          esc(c.text) +
+          " " +
+          (c.result
+            ? esc(c.result)
+            : btn("yes", "인정", c.id) + btn("no", "불인정", c.id)) +
+          " " +
+          esc(c.mine || "") +
+          "</article>",
+      )
+      .join("")
+  );
+}
+function student(s) {
+  const r = s.session;
+  if (!r && s.curtain)
+    return '<section class="curtain" aria-label="교사 안내 대기">교사 안내 대기</section>';
+  if (!r)
+    return (
+      "<h2>" +
+      esc(name(actor)) +
+      "</h2><p>" +
+      esc(s.run ? (s.paused ? "교사 개입 중" : s.scene?.title) : "수업 대기") +
+      "</p>" +
+      (s.selfVote ? btn("self", "내 발표 평가 시작") : "") +
+      praise(s) +
+      s.awards
+        .map((x) => "<p>" + esc(x.title) + " · " + esc(x.rarity) + "</p>")
+        .join("")
+    );
+  if (r.kind === "praise") return praise(s);
+  if (r.submitted)
+    return (
+      "<h2>" +
+      esc(r.title) +
+      "</h2><p>교실 PC에 제출되었습니다.</p>" +
+      (r.correct === null ? "" : "<p>" + (r.correct ? "정답" : "오답") + "</p>")
+    );
+  if (r.until && Date.now() >= r.until)
+    return "<h2>" + esc(r.title) + "</h2><p>응답 시간이 끝났습니다.</p>";
+  let content = "";
+  if (r.kind === "practice")
+    content =
+      link(r.url, "실습 열기") +
+      '<label>결과 이미지<input type="file" id="capture" accept="image/png,image/jpeg"></label>' +
+      btn("capture", "결과 제출");
+  else if (r.kind === "text")
+    content =
+      '<textarea id="answer" aria-label="서술형 답안"></textarea>' +
+      btn("answerText", "제출");
+  else if (r.kind === "sticker") {
+    const me = s.peers.find((x) => x.id === actor);
+    content =
+      "<p>배분 가능 " +
+      r.budget +
+      "개</p>" +
+      s.peers
+        .filter((x) => x.group === me.group && x.id !== actor)
+        .map((x) => input("st-" + x.id, x.name, "number", 0))
+        .join("") +
+      btn("stickers", "배분 제출");
+  } else
+    content = (r.kind === "choice" ? r.choices : ["O", "X"])
+      .map((x) => btn("answer", x, x))
+      .join("");
+  return "<section><h2>" + esc(r.title) + "</h2>" + content + "</section>";
+}
+async function draw() {
+  const s = data.state;
+  root.onclick = null;
+  document.querySelector("#who").textContent = teacher()
+    ? "교사 리모컨"
+    : name(actor);
+  nav.innerHTML = teacher() ? tabs.map((x) => btn("tab", x, x)).join("") : "";
+  if (!teacher()) {
+    root.innerHTML = student(s);
+    return;
+  }
+  if (tab === "체크판") {
+    await checks(root, esc, s.ledger);
+    return;
+  }
+  root.innerHTML = (
+    {
+      수업: lesson,
+      점수판: score,
+      "인정?": recognition,
+      성장: growth,
+      기록: records,
+      관리: manage,
+    }[tab] || lesson
+  )(s);
+}
+async function refresh(force = false) {
+  const next = await api("state"),
+    signature = JSON.stringify(next),
+    current = next.state.session?.id || "";
+  if (!force && signature === latest) return;
+  if (
+    !force &&
+    current === studentScreen &&
+    ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)
+  )
+    return;
+  data = next;
+  actor = data.actor;
+  latest = signature;
+  studentScreen = current;
+  if (!tab) tab = "수업";
+  await draw();
+}
+document.addEventListener("change", async (e) => {
+  if (e.target.id === "planFile" && e.target.files?.length) {
+    try {
+      const pack = JSON.parse(await e.target.files[0].text());
+      await post("lessonImport", { scenes: pack.scenes });
+      await refresh(true);
+    } catch (err) {
+      status.textContent = err.message;
+    }
+    return;
+  }
+  const field = e.target.dataset.asset;
+  if (!field || !e.target.files?.length) return;
+  const file = e.target.files[0];
+  try {
+    const r = await fetch("/api/media", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": file.type },
+      body: file,
+    });
+    const j = await r.json();
+    if (!r.ok) throw Error(j.error);
+    document.getElementById(field).value = j.url;
+    if (field === "media")
+      document.querySelector("#mediaType").value =
+        file.type === "application/pdf"
+          ? "pdf"
+          : file.type.startsWith("video")
+            ? "video"
+            : "image";
+    status.textContent = "교실 PC에 자료 저장됨";
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-op]");
+  if (!el || busy) return;
+  busy = true;
+  const op = el.dataset.op,
+    v = el.dataset.value,
+    s = data.state;
+  status.textContent = "";
+  try {
+    if (op === "tab") tab = v;
+    else if (op === "roster") {
+      const source = await roster();
+      await post(op, source);
+      sessionStorage.setItem("score-source", "1");
+    } else if (op === "pick" || op === "random") {
+      selected =
+        op === "pick"
+          ? v
+          : s.students[Math.floor(Math.random() * s.students.length)]?.id;
+      activity = crypto.randomUUID();
+    } else if (op === "scene")
+      await post(op, {
+        ...Object.fromEntries(
+          [
+            "title",
+            "text",
+            "media",
+            "mediaType",
+            "startSec",
+            "endSec",
+            "audio",
+            "character",
+            "x",
+            "y",
+            "size",
+          ].map((k) => [k, val(k)]),
+        ),
+        optional: document.querySelector("#optional").checked,
+      });
+    else if (op === "position")
+      await post("character", {
+        id: s.scenes[s.scene]?.id,
+        x: val("x"),
+        y: val("y"),
+        size: val("size"),
+      });
+    else if (op === "cue")
+      await post("characterCue", { scene: s.scenes[s.scene]?.id, index: v });
+    else if (op === "planExport")
+      download(
+        "수업장면.json",
+        JSON.stringify({ version: 1, scenes: s.scenes }, null, 2),
+        "application/json",
+      );
+    else if (op === "video")
+      await post(op, { command: v, time: val("videoTime") });
+    else if (op === "curtain") await post(op, { value: !s.curtain });
+    else if (op === "navigate") await post(op, { index: v });
+    else if (op === "pause") await post(op, { value: !s.paused });
+    else if (op === "oral")
+      await post(op, { subject: selected, value: v, activity });
+    else if (
+      [
+        "presentation",
+        "choice",
+        "text",
+        "role",
+        "sticker",
+        "praise",
+        "practice",
+      ].includes(op)
+    )
+      await post("start", {
+        kind: op,
+        activity: op === "presentation" ? activity : crypto.randomUUID(),
+        subject: ["role", "presentation"].includes(op) ? selected : null,
+        title:
+          op === "presentation"
+            ? val("prompt")
+            : val("question") ||
+              {
+                role: "역할 평가",
+                sticker: "모둠 기여도",
+                praise: "종례 칭찬",
+              }[op] ||
+              "",
+        seconds: op === "presentation" ? val("seconds") : 0,
+        decision: v,
+        budget: val("budget"),
+        choices: val("choices").split("|"),
+        correct: val("correct"),
+        url: val("practiceUrl"),
+      });
+    else if (op === "capture") {
+      const f = document.querySelector("#capture").files[0];
+      if (!f || f.size > 2097152) throw Error("2 MB 이하 이미지를 선택하세요.");
+      const value = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(f);
+      });
+      await post("answer", { session: s.session.id, value });
+    } else if (op === "schedule")
+      await post("roleSchedule", {
+        subject: val("subject"),
+        at: new Date(val("at")).getTime(),
+      });
+    else if (op === "retrySchedule") await post(op, { id: v });
+    else if (op === "recommend")
+      await post(op, {
+        session: val("closed"),
+        threshold: val("threshold"),
+        high: val("high"),
+        low: val("low"),
+      });
+    else if (op === "approve") await post(op, { session: val("closed") });
+    else if (op === "saveRole")
+      await post("role", {
+        student: val("subject"),
+        title: val("roleTitle"),
+        task: val("task"),
+        evaluators: [...document.querySelectorAll("[name=ev]:checked")].map(
+          (x) => x.value,
+        ),
+      });
+    else if (op === "selfAllowed") await post(op, { value: !s.selfVote });
+    else if (["settle", "praiseSettle"].includes(op)) {
+      const keys =
+        op === "settle"
+          ? ["minimum", "reward", "unanimous", "match", "miss", "silent"]
+          : ["minimum", "participation", "cap", "bonus"];
+      if (keys.some((k) => val(k) === ""))
+        throw Error("모든 정산 기준을 직접 입력하세요.");
+      await post(op, {
+        session: val("closed"),
+        card: val("card"),
+        basis: val("basis"),
+        stack: document.querySelector("#stack").checked,
+        ...Object.fromEntries(keys.map((k) => [k, val(k)])),
+      });
+    } else if (op === "recognition")
+      await post(op, {
+        session: val("closed"),
+        student: val("recipient"),
+        value: val("points"),
+      });
+    else if (op === "judge")
+      await post(op, { session: val("closed"), value: v });
+    else if (op === "award")
+      await post(
+        op,
+        Object.fromEntries(
+          ["type", "rarity", "title"]
+            .map((k) => [k, val(k)])
+            .concat([["student", val("recipient")]]),
+        ),
+      );
+    else if (op === "self") await post("selfPresentation", {});
+    else if (op === "writePraise")
+      await post("praise", {
+        subject: val("subject"),
+        text: val("praiseText"),
+      });
+    else if (op === "yes" || op === "no")
+      await post("react", { card: v, value: op === "yes" ? "인정" : "불인정" });
+    else if (op === "praiseYes" || op === "praiseNo")
+      await post("praiseJudge", {
+        card: v,
+        value: op === "praiseYes" ? "인정" : "불인정",
+      });
+    else if (["answer", "answerText", "stickers"].includes(op))
+      await post("answer", {
+        session: s.session.id,
+        value:
+          op === "answer"
+            ? v
+            : op === "answerText"
+              ? val("answer")
+              : Object.fromEntries(
+                  [...root.querySelectorAll('[id^="st-"]')].map((x) => [
+                    x.id.slice(3),
+                    Number(x.value),
+                  ]),
+                ),
+      });
+    else if (op === "csv")
+      download(
+        "학습기록.csv",
+        csv(s, val("filterStudent")),
+        "text/csv;charset=utf-8",
+      );
+    else if (op === "export") {
+      const url = URL.createObjectURL(
+        new Blob(
+          [
+            JSON.stringify(
+              {
+                sessions: s.sessions,
+                ledger: s.ledger,
+                praise: s.praise,
+                awards: s.awards,
+              },
+              null,
+              2,
+            ),
+          ],
+          { type: "application/json" },
+        ),
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "학급-활동기록.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } else await post(op, {});
+    await refresh(true);
+    status.textContent = "반영됨";
+  } catch (err) {
+    status.textContent = err.message;
+  } finally {
+    busy = false;
+  }
+});
+let syncing = false;
+setInterval(async () => {
+  if (
+    syncing ||
+    !teacher() ||
+    !data ||
+    sessionStorage.getItem("score-source") !== "1"
+  )
+    return;
+  syncing = true;
+  try {
+    const r = await roster();
+    if (
+      r.eggs !== data.state.eggs ||
+      JSON.stringify(r.groups) !== JSON.stringify(data.state.groups)
+    )
+      await post("scores", { groups: r.groups, eggs: r.eggs });
+  } catch (e) {
+    status.textContent = e.message;
+  } finally {
+    syncing = false;
+  }
+}, 2500);
+refresh(true).catch(
+  () =>
+    (status.textContent =
+      "교실서버가 출력한 교사용 주소 또는 교사가 발급한 학생 주소로 접속하세요."),
+);
+setInterval(() => {
+  if (!busy && token) refresh().catch((e) => (status.textContent = e.message));
+}, 1500);

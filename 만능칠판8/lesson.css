@@ -1,0 +1,57 @@
+#lesson-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+#lesson-layer[hidden],
+#lesson-layer img[hidden] {
+  display: none;
+}
+.lesson-copy {
+  position: absolute;
+  left: 3%;
+  top: 3%;
+  max-width: 58%;
+  background: #fffffff0;
+  color: #162a41;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font: clamp(16px, 2.2vw, 36px) system-ui;
+}
+.lesson-copy h2,
+.lesson-copy p {
+  margin: 0.2em 0;
+}
+.material {
+  position: absolute;
+  top: 25%;
+  left: 4%;
+  max-width: 57%;
+  max-height: 51%;
+  object-fit: contain;
+}
+video.material,
+iframe.material {
+  pointer-events: auto;
+  width: 55%;
+  height: 45%;
+}
+#lesson-layer [hidden] {
+  display: none;
+}
+.character {
+  position: absolute;
+  max-height: 65%;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+}
+@media (orientation: portrait) {
+  .lesson-copy {
+    max-width: 87%;
+  }
+  .material {
+    max-width: 84%;
+  }
+}

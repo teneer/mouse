@@ -31,7 +31,7 @@ const VIEW_CONTAINERS = {
 function readInitialMode() {
   try {
     const saved = localStorage.getItem(LAST_MODE_STORAGE_KEY);
-    if (saved && VIEW_CONTAINERS[saved]) return saved;
+    if (saved && saved !== 'whiteboard' && VIEW_CONTAINERS[saved]) return saved;
   } catch (_) {}
   return 'students';
 }
@@ -41,6 +41,7 @@ let previousModeBeforeWhiteboard = currentMode === 'whiteboard' ? 'students' : c
 if (currentMode === 'seats') setStudentsSubView('seats');
 
 function switchMode(mode, options = {}) {
+  if (mode === 'whiteboard') { window.open('../만능칠판8/index.html', '_blank', 'noopener'); return; }
   if (!VIEW_CONTAINERS[mode]) return;
   if (mode === 'whiteboard' && currentMode !== 'whiteboard') {
     previousModeBeforeWhiteboard = currentMode;

@@ -410,6 +410,30 @@ class AppStore {
     return () => this.syncListeners.delete(fn);
   }
 
+  /** 체크표 지급처럼 동일 원본을 두 탭에서 동시에 처리할 수 있는 경우 */
+  async updateLatest(mutator) {
+    if (!this.db) throw new Error('체크표 점수 지급에는 IndexedDB 저장소 연결이 필요합니다.');
+    const next = await new Promise((resolve, reject) => {
+      const tx = this.db.transaction(STORE_NAME, 'readwrite');
+      const records = tx.objectStore(STORE_NAME);
+      const read = records.get(STATE_KEY);
+      let snapshot, error;
+      read.onsuccess = () => {
+        try {
+          snapshot = read.result || this.state;
+          mutator(snapshot);
+          records.put(snapshot, STATE_KEY);
+        } catch (e) { error = e; tx.abort(); }
+      };
+      tx.oncomplete = () => resolve(snapshot);
+      tx.onabort = () => reject(error || tx.error || new Error('점수 저장 실패'));
+      tx.onerror = () => reject(tx.error);
+    });
+    this.state = next;
+    this._emit();
+    this.channel?.postMessage({ tabId: TAB_ID, type: 'state-updated' });
+  }
+
   /** 상태 변경 및 저장 + 타 탭 브로드캐스트 */
   async update(mutator, broadcastEvent = null) {
     const result = mutator(this.state);
