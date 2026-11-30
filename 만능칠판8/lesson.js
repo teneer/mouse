@@ -18,7 +18,7 @@ const audio = new Audio();
 if (token) {
   sessionStorage.setItem("board-lesson-access", token);
   history.replaceState(null, "", location.pathname);
-  if (frame) frame.src = "./lesson-score.html";
+
   const sync = async () => {
     try {
       const res = await fetch("/api/state", {
@@ -147,27 +147,26 @@ if (token) {
         char.style.width = scene.size + "%";
       }
       window.dispatchEvent(new Event("lesson-material-change"));
-      const doc = frame?.contentDocument,
-        box = doc?.querySelector("#values");
-      if (box) {
-        box.replaceChildren();
-        for (const row of [
-          { name: "학급 황금알", score: s.eggs },
-          ...s.groups,
-        ]) {
-          const p = doc.createElement("p");
-          p.textContent = row.name + " · " + row.score;
-          box.append(p);
-        }
+      if (frame?.contentWindow?.showClassroomScores) {
+        frame.contentWindow.showClassroomScores(s);
         last = signature;
       }
     } catch {
       last = "";
       layer.hidden = true;
-      const box = frame?.contentDocument?.querySelector("#values");
-      if (box) box.textContent = "교실 PC 연결 대기";
+
     }
   };
   sync();
   setInterval(sync, 1200);
+}
+
+if (!token && frame) {
+  const { roster } = await import('../클래스레볼루션/통합/checks.js');
+  const refresh = async () => {
+    const render = frame.contentWindow?.showClassroomScores;
+    if (render) render(await roster());
+  };
+  await refresh();
+  setInterval(refresh, 1500);
 }

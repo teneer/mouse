@@ -30,6 +30,7 @@ function updatePursuitAlert(state,key,day) {
   else showLocalPursuitAlert(detail);
 }
 
+const classroomSource = new URLSearchParams(location.search).get("source") === "classroom";
 let count = 0;
 let displayedClassScore = 0;
 let teams = [];
@@ -194,7 +195,7 @@ function applySharedScore(model,live) {
 
 }
 
-window.whiteboardScore = {
+if (!classroomSource) window.whiteboardScore = {
   localSnapshot: () => initialized
     ? structuredClone(sharedMode ? readStoredState() || migrationSnapshot : snapshot(undefined)) : null,
   preview: previewTabScore,
@@ -1229,6 +1230,7 @@ settingsPanel.addEventListener('click',event=>{
 });
 // 활성 탭 단축키: 1~9, 0은 모둠 1~10; Shift+숫자는 -1; 위/아래는 학급 ±1.
 document.addEventListener('keydown', e => {
+  if (classroomSource) return;
   if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.repeat) return;
 
   // 입력란과 관리 화면에서는 점수가 의도치 않게 바뀌지 않도록 합니다.
@@ -1269,6 +1271,29 @@ document.addEventListener('keydown', e => {
   changeTeamScore(teamIndex, e.shiftKey ? -step : step);
 });
 window.addEventListener('load', () => {
+  if (classroomSource) {
+    document.getElementById('class-score-title').textContent = '학급 황금알';
+    const lockControls = () => {
+      for (const button of document.querySelectorAll('.main-btn,.team-steps button,.team-remove,.team-select-btn,#settings-toggle-btn,#create-teams-btn,#apply-batch,#select-all-teams,#undo-score')) {
+        button.disabled = true;
+        button.title = '점수는 클래스레볼루션에서 관리합니다.';
+      }
+    };
+    let previous;
+    window.showClassroomScores = ({eggs, groups}) => {
+      const key = JSON.stringify([eggs, groups]);
+      if (key === previous) return;
+      count = eggs;
+      teams = normalizeTeams(groups);
+      linkEnabled = false;
+      renderCurrentState();
+      lockControls();
+      previous = key;
+    };
+    renderCurrentState();
+    lockControls();
+    return;
+  }
   loadFromStorage();
   updatePursuitAlert({count,teams,goalSystem});
   localBaseline={count,teams:structuredClone(teams)};
