@@ -1,3 +1,5 @@
+import { uploadSubmission, showDriveFile } from "./submission-files.mjs";
+import { chooseLibraryFile } from "./lesson-library.mjs";
 import { decodeAccess, serviceUrl } from "./runtime-url.mjs";
 import { roster, checks } from "./checks.js";
 const root = document.querySelector("#app"),
@@ -159,7 +161,13 @@ function presenter(s) {
   );
 }
 const asset = (field, title) =>
-  "<label>" + title + '<input type="file" data-asset="' + field + '"></label>';
+  decodeAccess(token)
+    ? btn("library", title + " · PC 폴더", field)
+    : "<label>" +
+      title +
+      '<input type="file" data-asset="' +
+      field +
+      '"></label>';
 function lesson(s) {
   return (
     session(s) +
@@ -203,7 +211,10 @@ function lesson(s) {
     "</details>" +
     "<details><summary>수업 제작 · 패키지</summary><p>외부 제작용 프롬프트</p><blockquote>학년·교과·목표·수업 시간을 기준으로 장면 목록을 JSON으로 작성해 주세요. 각 장면에는 title, text, optional, media, mediaType, character, audio, cast를 넣으세요. cast에는 인물마다 name, role, line, poses(포즈 이미지 주소 배열), audio를 넣으세요. 기존 공통 음성과 새로 제작할 음성을 구분하고 교사가 검토할 발문·분기 조건을 제안하세요.</blockquote>" +
     btn("planExport", "장면 JSON 내보내기") +
-    '<label>장면 패키지 가져오기<input type="file" id="planFile" accept=".json"></label></details><section>' +
+    (decodeAccess(token)
+      ? btn("library", "PC 폴더에서 장면 패키지 불러오기", "pack")
+      : '<label>장면 패키지 가져오기<input type="file" id="planFile" accept=".json"></label>') +
+    "</details><section>" +
     (s.scenes[s.scene]?.cast || [])
       .map((c, i) => btn("cue", c.name + " 호출", i))
       .join("") +
@@ -220,7 +231,10 @@ function lesson(s) {
     btn("choice", "객관식 시작") +
     btn("text", "서술형 시작") +
     input("practiceUrl", "웹 실습 URL") +
-    btn("practice", "실습 · 결과 이미지 제출") +
+    (decodeAccess(token)
+      ? btn("practice", "실습 · 결과 이미지 제출") +
+        btn("attachment", "파일 과제 열기")
+      : "") +
     "</section>"
   );
 }
@@ -412,11 +426,13 @@ function csv(s, student) {
         r.roster.find((x) => x.id === k)?.name,
         r.kind,
         r.title,
-        r.kind === "practice" && a
-          ? "이미지 제출"
-          : typeof a?.value === "object"
-            ? JSON.stringify(a.value)
-            : (a?.value ?? "미응답"),
+        a?.value?.storage === "drive"
+          ? a.value.name
+          : r.kind === "practice" && a
+            ? "이미지 제출"
+            : typeof a?.value === "object"
+              ? JSON.stringify(a.value)
+              : (a?.value ?? "미응답"),
         r.correct,
         a?.correct ?? "",
         a?.at ? new Date(a.at).toISOString() : "",
@@ -489,16 +505,22 @@ function records(s) {
                 esc(r.roster.find((x) => x.id === k)?.name || k) +
                 " · " +
                 esc(
-                  r.kind === "practice" && r.answers[k]
-                    ? "결과 이미지 제출됨"
-                    : typeof r.answers[k]?.value === "object"
-                      ? JSON.stringify(r.answers[k].value)
-                      : (r.answers[k]?.value ?? "미응답"),
+                  r.answers[k]?.value?.storage === "drive"
+                    ? r.answers[k].value.name
+                    : r.kind === "practice" && r.answers[k]
+                      ? "결과 이미지 제출됨"
+                      : typeof r.answers[k]?.value === "object"
+                        ? JSON.stringify(r.answers[k].value)
+                        : (r.answers[k]?.value ?? "미응답"),
                 ) +
                 (r.answers[k]?.value?.fileId
                   ? btn(
-                      "storedFile",
-                      "결과 이미지 받기",
+                      r.answers[k].value.storage === "drive"
+                        ? "driveView"
+                        : "storedFile",
+                      r.answers[k].value.storage === "drive"
+                        ? "제출물 조회 · 다운로드"
+                        : "결과 이미지 받기",
                       r.answers[k].value.fileId,
                     )
                   : "") +
@@ -642,11 +664,14 @@ function student(s) {
   if (r.until && Date.now() >= r.until)
     return "<h2>" + esc(r.title) + "</h2><p>응답 시간이 끝났습니다.</p>";
   let content = "";
-  if (r.kind === "practice")
-    content =
-      link(r.url, "실습 열기") +
-      '<label>결과 이미지<input type="file" id="capture" accept="image/png,image/jpeg"></label>' +
-      btn("capture", "결과 제출");
+  if (["practice", "attachment"].includes(r.kind))
+    content = decodeAccess(token)
+      ? (r.kind === "practice"
+          ? link(r.url, "실습 열기") +
+            '<label>결과 이미지<input type="file" id="capture" accept="image/png,image/jpeg"></label>'
+          : '<label>과제 파일<input type="file" id="capture"></label>') +
+        btn("capture", "교사 Drive에 제출")
+      : "<p>파일 제출은 Firebase 학급 링크에서 열어 주세요.</p>";
   else if (r.kind === "text")
     content =
       '<textarea id="answer" aria-label="서술형 답안"></textarea>' +
@@ -817,6 +842,7 @@ document.addEventListener("click", async (e) => {
         "sticker",
         "praise",
         "practice",
+        "attachment",
       ].includes(op)
     )
       await post("start", {
@@ -828,6 +854,7 @@ document.addEventListener("click", async (e) => {
             ? val("prompt")
             : val("question") ||
               {
+                attachment: "파일 과제",
                 role: "역할 평가",
                 sticker: "모둠 기여도",
                 praise: "종례 칭찬",
@@ -840,7 +867,26 @@ document.addEventListener("click", async (e) => {
         correct: val("correct"),
         url: val("practiceUrl"),
       });
-    else if (op === "storedFile") {
+    else if (op === "library") {
+      const item = await chooseLibraryFile(api, v);
+      if (!item) return;
+      if (!item.imported) {
+        document.getElementById(v).value = item.url;
+        if (v === "media")
+          document.getElementById("mediaType").value =
+            item.type === "application/pdf"
+              ? "pdf"
+              : item.type.startsWith("video/")
+                ? "video"
+                : "image";
+        status.textContent =
+          "PC 자료를 선택했습니다. 장면 저장을 눌러 적용하세요.";
+        return;
+      }
+    } else if (op === "driveView") {
+      showDriveFile(await api("drive/links/" + encodeURIComponent(v)));
+      return;
+    } else if (op === "storedFile") {
       const response = await fetch(
         serviceUrl(token, "files/" + encodeURIComponent(v)),
         { headers: { Authorization: "Bearer " + token } },
@@ -853,35 +899,15 @@ document.addEventListener("click", async (e) => {
         blob.type,
       );
     } else if (op === "capture") {
-      const f = document.querySelector("#capture").files[0];
-      if (!f || f.size > 2097152) throw Error("2 MB 이하 이미지를 선택하세요.");
-      let value;
-      if (decodeAccess(token)) {
-        const response = await fetch(
-          serviceUrl(
-            token,
-            "media?session=" + encodeURIComponent(s.session.id),
-          ),
-          {
-            method: "POST",
-            headers: {
-              Authorization: "Bearer " + token,
-              "Content-Type": f.type,
-            },
-            body: f,
-          },
-        );
-        const result = await response.json();
-        if (!response.ok) throw Error(result.error);
-        value = { fileId: result.fileId };
-      } else
-        value = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(f);
-        });
-      await post("answer", { session: s.session.id, value });
+      const file = document.querySelector("#capture")?.files[0];
+      if (!file) throw Error("제출할 파일을 선택하세요.");
+      await uploadSubmission(
+        api,
+        file,
+        s.session.id,
+        actor,
+        (message) => (status.textContent = message),
+      );
     } else if (op === "schedule")
       await post("roleSchedule", {
         subject: val("subject"),

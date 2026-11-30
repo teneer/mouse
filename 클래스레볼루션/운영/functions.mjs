@@ -1,3 +1,9 @@
+import { signedAsset, validPath } from "./lesson-library.mjs";
+import {
+  driveAccounts,
+  beginDrive,
+  verifyDrive,
+} from "./drive-submissions.mjs";
 import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineSecret, defineString } from "firebase-functions/params";
@@ -69,7 +75,7 @@ function requirePractice(state, actor, id) {
     !r ||
     state.active !== id ||
     r.closed ||
-    r.kind !== "practice" ||
+    !["practice", "attachment"].includes(r.kind) ||
     !r.targets.includes(actor) ||
     (r.until && Date.now() >= r.until)
   )
@@ -86,7 +92,7 @@ export const classroom = onRequest(
   {
     region,
     cors: true,
-    secrets: [fileKey],
+    secrets: [fileKey, driveAccounts],
     maxInstances: 8,
     timeoutSeconds: 90,
   },
@@ -111,6 +117,13 @@ export const classroom = onRequest(
           digest(String(req.query.k || "")) !== doc.access
         )
           deny(403, "자료 접근 권한 오류");
+        if (doc.storage === "pc-library") {
+          const origin = fileTarget(publicFile[2]).origin;
+          return res.redirect(
+            307,
+            signedAsset(origin, publicFile[1], doc.path, fileKey.value()),
+          );
+        }
         const r = await fileFetch(publicFile[2], "GET");
         res.set("X-Content-Type-Options", "nosniff");
         return res.type(doc.type).send(Buffer.from(await r.arrayBuffer()));
@@ -144,20 +157,108 @@ export const classroom = onRequest(
             : {}),
         });
       }
-      if (path === "/api/media" && req.method === "POST") {
+      if (path === "/api/library" && req.method === "GET") {
+        const { actor } = await snapshot();
+        if (actor !== "teacher") deny(403, "교사 전용입니다.");
+        if (!fileOrigin.value())
+          deny(503, "PC 수업자료 폴더를 먼저 연결하세요.");
+        const origin = fileTarget("library").origin;
+        const result = await fetch(new URL("/library/" + access.room, origin), {
+          headers: { Authorization: "Bearer " + fileKey.value() },
+          redirect: "error",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!result.ok) deny(503, "PC 수업자료 폴더를 확인하세요.");
+        return res.json({ items: await result.json() });
+      }
+      if (path === "/api/library/link" && req.method === "POST") {
+        const { actor } = await snapshot();
+        if (actor !== "teacher") deny(403, "교사 전용입니다.");
+        const name = req.body?.name;
+        if (!validPath(name)) deny(400, "자료 경로 오류");
+        const id = digest(name)
+          .slice(0, 32)
+          .replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+        const key = digest(fileKey.value() + ":" + access.room + ":" + id);
+        await room
+          .collection("files")
+          .doc(id)
+          .set({
+            storage: "pc-library",
+            kind: "asset",
+            path: name,
+            access: digest(key),
+          });
+        return res.json({
+          url: access.base + "/media/" + access.room + "/" + id + "?k=" + key,
+        });
+      }
+      if (path === "/api/drive/start" && req.method === "POST") {
         const { actor, state } = await snapshot(),
-          session = String(req.query.session || ""),
-          type = req.get("content-type")?.split(";")[0],
-          practice = actor !== "teacher";
-        if (practice) {
-          requirePractice(state, actor, session);
-          if (!["image/jpeg", "image/png"].includes(type))
-            deny(400, "PNG 또는 JPEG만 제출하세요.");
-        }
+          p = req.body || {};
+        requirePractice(state, actor, p.session);
+        const r = state.sessions.find((x) => x.id === p.session);
+        if (r.answers[actor]) deny(409, "이미 제출했습니다.");
+        return res.json(
+          await beginDrive(room, actor, r, p, req.get("origin") || ""),
+        );
+      }
+      if (path === "/api/drive/finish" && req.method === "POST") {
+        const { actor } = await snapshot(),
+          id = req.body?.fileId;
+        if (!/^[a-f0-9-]{36}$/.test(id)) deny(400, "파일 ID 오류");
+        const ref = room.collection("files").doc(id),
+          meta = (await ref.get()).data();
+        if (!meta || meta.storage !== "drive" || meta.owner !== actor)
+          deny(403, "제출 권한이 없습니다.");
+        if (!meta.ready) await verifyDrive(room, id, meta);
+        await db.runTransaction(async (tx) => {
+          const record = await readRoom(tx, room, access.key),
+            current = (await tx.get(ref)).data();
+          if (record.actor !== meta.owner) deny(403, "제출 권한이 없습니다.");
+          if (current.ready) return;
+          requirePractice(record.state, record.actor, meta.session);
+          apply(
+            record.state,
+            record.actor,
+            "answer",
+            {
+              session: meta.session,
+              value: { fileId: id, name: meta.name, storage: "drive" },
+            },
+            { storedFile: true },
+          );
+          persist(tx, room, record);
+          tx.update(ref, { ready: true, submittedAt: Date.now() });
+        });
+        return res.json({ ok: true });
+      }
+      const driveLinks = /^\/api\/drive\/links\/([a-f0-9-]{36})$/.exec(path);
+      if (driveLinks && req.method === "GET") {
+        const { actor } = await snapshot();
+        if (actor !== "teacher") deny(403, "교사 권한이 필요합니다.");
+        const file = (
+          await room.collection("files").doc(driveLinks[1]).get()
+        ).data();
+        if (!file?.ready || file.storage !== "drive")
+          deny(404, "Drive 제출물을 찾을 수 없습니다.");
+        const id = encodeURIComponent(file.driveId);
+        return res.json({
+          name: file.name,
+          preview: "https://drive.google.com/file/d/" + id + "/preview",
+          view: "https://drive.google.com/open?id=" + id,
+          download: "https://drive.google.com/uc?export=download&id=" + id,
+        });
+      }
+      if (path === "/api/media" && req.method === "POST") {
+        const { actor } = await snapshot();
+        if (actor !== "teacher")
+          deny(409, "학생 제출은 교사 Google Drive 업로드 화면을 사용하세요.");
+        const type = req.get("content-type")?.split(";")[0];
         if (
           !types.has(type) ||
           !req.rawBody?.length ||
-          req.rawBody.length > (practice ? 2 : 20) * 1024 * 1024
+          req.rawBody.length > 20 * 1024 * 1024
         )
           deny(400, "자료 형식 또는 크기를 확인하세요.");
         const id = randomUUID(),
@@ -167,30 +268,17 @@ export const classroom = onRequest(
           .collection("files")
           .doc(id)
           .create({
-            kind: practice ? "practice" : "asset",
+            kind: "asset",
             owner: actor,
-            session,
             type,
             bytes: req.rawBody.length,
             access: digest(secret),
             at: Date.now(),
           });
-        return res
-          .status(201)
-          .json(
-            practice
-              ? { fileId: id }
-              : {
-                  url:
-                    access.base +
-                    "/media/" +
-                    access.room +
-                    "/" +
-                    id +
-                    "?k=" +
-                    secret,
-                },
-          );
+        return res.status(201).json({
+          url:
+            access.base + "/media/" + access.room + "/" + id + "?k=" + secret,
+        });
       }
       const download = /^\/api\/files\/([a-f0-9-]{36})$/.exec(path);
       if (download && req.method === "GET") {
@@ -200,6 +288,8 @@ export const classroom = onRequest(
         ).data();
         if (!ref || (actor !== "teacher" && ref.owner !== actor))
           deny(403, "파일 접근 권한 오류");
+        if (ref.storage === "drive")
+          deny(409, "Google Drive 제출물 보기를 이용하세요.");
         const r = await fileFetch(download[1], "GET");
         return res.type(ref.type).send(Buffer.from(await r.arrayBuffer()));
       }
@@ -224,8 +314,9 @@ export const classroom = onRequest(
         let storedFile = false;
         if (
           op === "answer" &&
-          record.state.sessions.find((r) => r.id === p.session)?.kind ===
-            "practice"
+          ["practice", "attachment"].includes(
+            record.state.sessions.find((r) => r.id === p.session)?.kind,
+          )
         ) {
           if (
             typeof p.value?.fileId !== "string" ||
@@ -237,6 +328,7 @@ export const classroom = onRequest(
           ).data();
           if (
             meta?.kind !== "practice" ||
+            meta.storage === "drive" ||
             meta.owner !== record.actor ||
             meta.session !== p.session
           )

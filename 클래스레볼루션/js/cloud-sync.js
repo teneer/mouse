@@ -41,7 +41,7 @@ function doPost(e) {
     var fileName = String(payload.fileName || ('file_' + Date.now())).replace(/[\\\\/:*?"<>|]/g, '_');
     var blob = Utilities.newBlob(bytes, mimeType, fileName);
     var file = subFolder.createFile(blob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    // 새 파일은 제출 폴더의 접근 권한을 따릅니다.
 
     var id = file.getId();
     return ContentService
@@ -120,7 +120,7 @@ export function parseStudentConnectHash(hashStr = location.hash) {
   }
 }
 
-/** 이미지 파일을 경량 DataURL로 압축 (구글 드라이브 미연결 폴백 및 배경지 최적화) */
+/** 이미지 파일을 경량 DataURL로 압축 (배경지 최적화) */
 export function compressImageToDataUrl(file, maxWidth = 1280, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -176,7 +176,7 @@ export async function testDriveBridge(bridgeUrl, folderName = '클래스레볼�
 
 /**
  * 과제 사진/파일을 교사 구글 드라이브 내 {folderName}/{assignmentTitle}/ 폴더로 업로드
- * 구글 드라이브 미연결 상태이고 이미지 파일이면 자동 압축 DataURL로 폴백 반환
+ * 교사 Drive 연결이 필요합니다.
  */
 export async function uploadFileToDrive({ bridgeUrl, folderName = '클래스레볼루션2', assignmentTitle = '공통', studentLabel = '', file }) {
   if (!file) throw new Error('업로드할 파일이 없습니다.');
@@ -215,22 +215,7 @@ export async function uploadFileToDrive({ bridgeUrl, folderName = '클래스레�
     };
   }
 
-  // 구글 드라이브 미연결 시: 이미지는 경량 압축 DataURL 폴백
-  if (file.type && file.type.startsWith('image/')) {
-    const dataUrl = await compressImageToDataUrl(file, 1100, 0.72);
-    return {
-      storage: 'inline',
-      fileId: '',
-      name: finalName,
-      mimeType: 'image/jpeg',
-      size: Math.round(dataUrl.length * 0.75),
-      viewUrl: dataUrl,
-      downloadUrl: dataUrl,
-      thumbnailUrl: dataUrl,
-    };
-  }
-
-  throw new Error('일반 파일(PDF·문서 등)을 올리려면 관리페이지에서 구글 드라이브를 연결해 주세요.');
+  throw new Error('교사가 관리페이지에서 Google Drive를 연결한 뒤 제출하세요.');
 }
 
 // ---------- Firebase Firestore 런타임 연결 관리자 ----------

@@ -14,9 +14,18 @@
 
 교사용 PC에서 CLASSROOM_FILE_DIR를 선택한 폴더 경로로, CLASSROOM_FILE_KEY를 Firebase 비밀과 같은 값으로 설정한 뒤 node 운영/파일저장소.mjs 를 실행한다. 기본 리스너는 127.0.0.1:8190이다. 승인된 HTTPS 역방향 프록시 또는 터널이 이 리스너로 연결되어야 한다. GitHub Pages 주소나 PC의 localhost 주소만으로는 Firebase에서 PC에 접근할 수 없다.
 
-Google Drive를 선택하려면 PC에서 읽고 쓸 수 있는 Google Drive 데스크톱 동기화 폴더를 CLASSROOM_FILE_DIR로 지정한다. 이 방식은 Drive의 공개 공유 링크를 만들지 않으며 PC 파일 서비스가 켜져 있어야 한다. 파일 저장 성공은 PC 저장 완료 기준이다. Google Drive 원격 동기화 완료 및 PC가 꺼진 상태에서의 Drive API 직접 업로드는 별도 기능이다.
+온라인교생쌤 자료는 `CLASSROOM_FILE_DIR/수업자료/학급ID`에 둔다. 장면 JSON과 이미지·영상·PDF·음성을 하위 폴더로 정리할 수 있다. 수업 리모컨에서 PC 폴더 버튼으로 자료를 고른 뒤 장면을 저장한다. 패키지 안의 상대 경로는 해당 JSON 위치를 기준으로 읽는다. 칠판과 학생 기기에서도 PC 서비스의 HTTPS 주소에 접근할 수 있어야 한다.
 
-교사 자료는 파일당 20 MiB, 학생 실습 이미지는 2 MiB까지다. 수업 자료는 임의 키를 포함하는 참조 URL로 표시하므로 해당 URL을 수업 밖에 공개하지 않는다. 개인 실습 파일은 교사·제출자 권한을 검사한다. Firebase 함수는 업로드·다운로드 바이트를 중계하고 Firestore에는 소유자, 수업 참조, 형식, 크기와 파일 ID를 남긴다. PC가 연결되지 않으면 업로드 완료로 표시하지 않는다. 원본 파일과 Firestore 데이터를 함께 백업한다.
+## 학생 제출용 Google Drive
+
+1. 교사 계정의 Drive에서 학급 전용 비공개 폴더를 만든다. 폴더 URL의 마지막 ID를 복사한다.
+2. 교사 계정에서 Apps Script 프로젝트를 만들고 이 디렉터리의 `Drive제출.gs`를 붙여 넣는다. 프로젝트 설정에서 매니페스트를 표시한 후 `drive-appsscript.json`의 내용을 `appsscript.json`으로 저장한다. 연결된 Google Cloud 프로젝트에서 Google Drive API를 활성화한다.
+3. 스크립트 속성에 `DRIVE_FOLDER_ID`와 무작위로 생성한 32자 이상의 `CLASSROOM_BRIDGE_KEY`를 등록한다. 편집기에서 `authorizeTeacherDrive`를 실행해 권한을 승인한다. 웹 앱을 교사 본인으로 실행하고 Firebase 함수가 로그인 없이 호출할 수 있게 배포한다. 반환된 `/exec` 주소를 복사한다.
+4. Firebase 함수 배포 전에 `firebase functions:secrets:set CLASSROOM_DRIVE_BRIDGES --project PROJECT_ID`를 실행한다. 값은 `{"학급ID":{"url":"웹 앱 /exec 주소","key":"같은 브리지 키"}}` 형식이다. 여러 학급을 운영할 때는 기존 학급 항목을 함께 유지한다. 값을 변경하면 수업 함수를 다시 배포한다.
+5. 리모컨에서 **파일 과제 열기** 또는 **실습**을 선택한다. 학생은 본인 링크에서 파일을 선택해 제출한다. 일반 파일은 분할 전송하며 실습 이미지는 PNG·JPEG 2 MiB까지 받는다. 중단된 경우 같은 탭에서 같은 파일로 재시도한다.
+6. 교사는 **기록 → 응답·미응답 → 제출물 조회 · 다운로드**를 연다. 브라우저에 폴더 접근 권한이 있는 Google 계정으로 로그인한다. 미리보기가 제한된 형식은 Drive에서 열거나 다운로드한다.
+
+학생 파일 본문은 브라우저에서 Drive로 전송한다. Firebase는 Drive에서 확인한 파일 ID·크기·형식·학생·활동을 기록한다. 교사 PC가 꺼져 있어도 제출할 수 있다. 최초 운영 점검은 학생 기기에서 작은 이미지와 일반 파일을 각각 제출하고 교사 계정으로 다운로드해 원본과 대조한다.
 
 ## 기존 실행본과 이행
 

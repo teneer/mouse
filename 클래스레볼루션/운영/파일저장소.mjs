@@ -1,3 +1,4 @@
+import { catalog, serveAsset } from "./lesson-library.mjs";
 import http from "node:http";
 import { join, resolve } from "node:path";
 import { createReadStream, createWriteStream } from "node:fs";
@@ -10,6 +11,19 @@ export function fileServer(directory, secret) {
     throw Error("CLASSROOM_FILE_KEY는 32자 이상이어야 합니다.");
   const hash = (v) => createHash("sha256").update(v).digest();
   return http.createServer(async (req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    if (
+      url.pathname === "/lesson-asset" &&
+      ["GET", "HEAD"].includes(req.method)
+    ) {
+      try {
+        await serveAsset(req, res, url, directory, secret);
+      } catch {
+        if (!res.headersSent) res.writeHead(404);
+        res.end();
+      }
+      return;
+    }
     if (
       !timingSafeEqual(
         hash(req.headers.authorization || ""),
@@ -17,6 +31,17 @@ export function fileServer(directory, secret) {
       )
     ) {
       res.writeHead(403).end();
+      return;
+    }
+    if (req.method === "GET" && /^\/library\/[\w-]{1,64}$/.test(url.pathname)) {
+      try {
+        const items = await catalog(directory, url.pathname.split("/")[2]);
+        res
+          .writeHead(200, { "Content-Type": "application/json" })
+          .end(JSON.stringify(items));
+      } catch {
+        res.writeHead(503).end();
+      }
       return;
     }
     const match = /^\/files\/([a-f0-9-]{36})$/.exec(req.url);
@@ -68,7 +93,9 @@ if (
     (await import("node:url")).fileURLToPath(import.meta.url)
 ) {
   if (!process.env.CLASSROOM_FILE_DIR)
-    throw Error("PC 또는 Drive 동기화 폴더를 CLASSROOM_FILE_DIR로 지정하세요.");
+    throw Error(
+      "교사용 PC 클래스레볼루션 폴더를 CLASSROOM_FILE_DIR로 지정하세요.",
+    );
   fileServer(
     resolve(process.env.CLASSROOM_FILE_DIR),
     process.env.CLASSROOM_FILE_KEY,

@@ -280,6 +280,7 @@ export function apply(s, actor, op, p = {}, { storedFile = false } = {}) {
           "choice",
           "text",
           "practice",
+          "attachment",
           "praise",
         ].includes(kind),
         "활동 유형 오류",
@@ -390,13 +391,15 @@ export function apply(s, actor, op, p = {}, { storedFile = false } = {}) {
         check(["O", "X"].includes(v), "O 또는 X를 선택하세요.");
       else if (r.kind === "choice") check(r.choices.includes(v), "선택지 오류");
       else if (r.kind === "text") v = label(v);
-      else if (r.kind === "practice") {
+      else if (r.kind === "attachment") {
         check(
-          (typeof v === "string" &&
-            /^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/=]+$/.test(v) &&
-            v.length < 3000000) ||
-            (storedFile && typeof v?.fileId === "string"),
-          "2 MB 이하 PNG 또는 JPEG를 제출하세요.",
+          storedFile && v?.storage === "drive" && typeof v.fileId === "string",
+          "Drive 저장을 확인하세요.",
+        );
+      } else if (r.kind === "practice") {
+        check(
+          storedFile && typeof v?.fileId === "string",
+          "Drive에서 파일 저장을 확인한 뒤 제출하세요.",
         );
       } else if (r.kind === "sticker") {
         const me = find(r.roster, actor);
