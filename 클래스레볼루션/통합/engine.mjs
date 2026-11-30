@@ -156,7 +156,7 @@ export function apply(s, actor, op, p = {}, { storedFile = false } = {}) {
         audio = str(p.audio);
       for (const u of [media, character, audio])
         check(validMedia(u), "자료 주소 오류");
-      if (p.endSec)
+      if (Number(p.endSec))
         check(
           Number(p.endSec) > Number(p.startSec || 0),
           "종료 초는 시작 초보다 커야 합니다.",
