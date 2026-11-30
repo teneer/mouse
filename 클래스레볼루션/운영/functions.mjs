@@ -1,6 +1,8 @@
 import { signedAsset, validPath } from "./lesson-library.mjs";
 import {
   driveAccounts,
+  configureDrive,
+  driveStatus,
   beginDrive,
   verifyDrive,
 } from "./drive-submissions.mjs";
@@ -156,6 +158,18 @@ export const classroom = onRequest(
               }
             : {}),
         });
+      }
+      if (
+        path === "/api/settings/drive" &&
+        ["GET", "POST"].includes(req.method)
+      ) {
+        const { actor } = await snapshot();
+        if (actor !== "teacher") deny(403, "교사 전용입니다.");
+        return res.json(
+          req.method === "GET"
+            ? await driveStatus(room)
+            : await configureDrive(room, req.body),
+        );
       }
       if (path === "/api/library" && req.method === "GET") {
         const { actor } = await snapshot();

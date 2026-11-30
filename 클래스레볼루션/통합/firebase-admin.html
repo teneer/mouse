@@ -13,6 +13,25 @@
     </header>
     <main>
       <h1>Firebase 연결 관리</h1>
+      <details>
+        <summary>앱 실행 구조와 과제·수업의 차이</summary>
+        <p>
+          GitHub Pages가 화면을 열고, 기존 과제는 Firebase 웹 설정으로
+          Firestore에 연결합니다. 통합수업은 개인별 링크로 Firebase 수업 함수에
+          접속합니다. 함수가 교사·학생·칠판 권한을 확인하고 수업 상태를
+          Firestore에 기록합니다.
+        </p>
+        <p>
+          과제는 제출·채점·피드백을 과제별로 보관하고, 수업은 현재 장면과 학생
+          응답을 실시간 활동 단위로 관리합니다. 파일 제출과 교사 조회가 겹치지만
+          현재 제출함과 연결 설정은 각각 운영됩니다.
+        </p>
+        <p>
+          통합수업 제출 파일은 학생 기기에서 교사 Drive로 전송됩니다.
+          온라인교생쌤의 장면·음성·영상은 교사 PC 폴더에서 읽습니다. 기존
+          쑥쑥점수 원장과 체크표 편집은 원본 브라우저에 남아 있습니다.
+        </p>
+      </details>
       <section>
         <h2>교사용 연결</h2>
         <p>
@@ -31,10 +50,89 @@
           />
           <button>서버 연결 확인</button>
         </form>
+        <details>
+          <summary>Firebase 프로젝트 정보로 연결</summary>
+          <form id="project-connect">
+            <p>
+              이미 준비된 학급의 프로젝트 ID(또는 Firebase 웹 앱 설정 JSON),
+              학급 ID, 발급받은 교사 키를 입력하세요.
+            </p>
+            <label
+              >프로젝트 ID 또는 설정 JSON<textarea
+                id="project"
+                required
+              ></textarea>
+            </label>
+            <label>학급 ID<input id="room" required /></label>
+            <label
+              >교사 키<input
+                id="teacher-key"
+                type="password"
+                autocomplete="off"
+                required
+            /></label>
+            <button>학급 서버 연결</button>
+          </form>
+        </details>
         <p id="feedback" role="status" aria-live="polite"></p>
         <p id="details"></p>
         <a id="enter" href="index.html?tab=manage" hidden>학급 관리 열기</a>
         <button id="clear" type="button" hidden>이 탭의 연결 해제</button>
+      </section>
+      <section>
+        <h2>학생 제출용 Google Drive</h2>
+        <form id="drive-form">
+          <fieldset id="drive-fields" disabled>
+            <ol>
+              <li>
+                <button type="button" id="copy-script">
+                  학급용 스크립트 복사
+                </button>
+              </li>
+              <li>
+                <a
+                  href="https://script.google.com/home/projects/create"
+                  target="_blank"
+                  rel="noopener"
+                  >교사 계정에서 Apps Script 열기</a
+                >
+                → 붙여넣기 → 배포 → 새 배포 → 웹 앱. 실행 사용자는 '나', 액세스
+                권한은 '모든 사용자'로 선택하고 승인하세요.
+              </li>
+              <li>
+                배포된 웹 앱 주소를 입력하고 저장하세요. 처음 연결할 때 교사
+                Drive에 학급 제출 폴더가 생깁니다.
+              </li>
+            </ol>
+            <textarea
+              id="script-text"
+              hidden
+              readonly
+              aria-label="수동 복사용 학급 스크립트"
+            ></textarea>
+            <label
+              >웹 앱 주소<input
+                type="url"
+                id="drive-url"
+                placeholder="https://script.google.com/macros/s/…/exec"
+                required
+            /></label>
+            <details>
+              <summary>기존 통합수업 스크립트 연결</summary>
+              <label
+                >Drive 연결 키<input
+                  type="password"
+                  id="drive-key"
+                  autocomplete="off"
+                  minlength="32"
+                  maxlength="512"
+              /></label>
+            </details>
+            <button>Drive 확인 후 저장</button>
+          </fieldset>
+        </form>
+        <p id="drive-status" role="status" aria-live="polite"></p>
+        <a href="../운영/Drive제출.gs" download>통합수업용 Apps Script 받기</a>
       </section>
       <section>
         <h2>처음 연결하는 방법</h2>

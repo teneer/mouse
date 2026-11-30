@@ -42,31 +42,28 @@ test(
       let text = "";
       for await (const chunk of req) text += chunk;
       const p = JSON.parse(text);
-      const ok = p.key === "test-key";
+      const ok = p.key === "k".repeat(32);
       res.end(
         JSON.stringify(
-          p.action === "begin"
-            ? {
-                ok,
-                driveId: "drive-file",
-                uploadUrl: "https://www.googleapis.com/upload/test",
-              }
-            : {
-                ok: ok && saved,
-                driveId: "drive-file",
-                type: "image/png",
-                bytes: 68,
-              },
+          p.action === "checkFolder"
+            ? { ok, service: "lesson-drive", folder: "테스트 학급" }
+            : p.action === "begin"
+              ? {
+                  ok,
+                  driveId: "drive-file",
+                  uploadUrl: "https://www.googleapis.com/upload/test",
+                }
+              : {
+                  ok: ok && saved,
+                  driveId: "drive-file",
+                  type: "image/png",
+                  bytes: 68,
+                },
         ),
       );
     }).listen(0, "127.0.0.1");
     await once(mockDrive, "listening");
-    process.env.CLASSROOM_DRIVE_BRIDGES = JSON.stringify({
-      [roomId]: {
-        url: "http://127.0.0.1:" + mockDrive.address().port,
-        key: "test-key",
-      },
-    });
+    process.env.CLASSROOM_DRIVE_BRIDGES = "{}";
     const { classroom } = await import("./functions.mjs");
     const require = createRequire(import.meta.url),
       express = createRequire(require.resolve("firebase-functions"))("express"),
@@ -112,6 +109,24 @@ test(
       );
       const teacher = await ok(await get("/api/state", key)),
         student = teacher.tokens.s1;
+      const settings = "/api/settings/drive",
+        params = {
+          url: "http://127.0.0.1:" + mockDrive.address().port,
+          key: "k".repeat(32),
+        };
+      assert.equal((await get(settings, student)).status, 403);
+      assert.equal((await post(settings, student, params)).status, 403);
+      assert.deepEqual(await ok(await get(settings, key)), {
+        configured: false,
+        folder: "",
+      });
+      const expected = { configured: true, folder: "테스트 학급" };
+      assert.deepEqual(await ok(await post(settings, key, params)), expected);
+      assert.equal(
+        (await post(settings, key, { ...params, key: "x".repeat(32) })).status,
+        409,
+      );
+      assert.deepEqual(await ok(await get(settings, key)), expected);
       const before = await ok(await get("/api/state", student));
       assert.equal(before.actor, "s1");
       assert.equal(before.tokens, undefined);
