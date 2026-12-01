@@ -386,7 +386,7 @@ function renderLogin() {
               <button type="button" class="st-pw-toggle" id="st-toggle-pw" aria-label="비밀번호 표시 전환">보기</button>
             </div>
           </label>
-          <button type="submit" class="st-btn is-primary" >로그인</button>
+          <button type="submit" class="st-btn is-primary" >로그인</button><button type="button" data-page-qr>접속 QR</button>
         </div>
       </form>
     </div>
@@ -465,7 +465,7 @@ function renderHeader(me, model, showHomeBtn = false) {
         ${myGroupName && myGroupScore !== null ? `<span class="st-pill is-group" title="${esc(myGroupName)} 점수">🏆 ${esc(myGroupName)} ${myGroupScore}점</span>` : ''}
         <span class="st-pill is-net" title="내 쑥쑥점수">🌱 쑥쑥 ${me.score ?? 0}점</span>
         <span class="st-pill is-coin" title="보유 사이버 코인">🪙 ${model.myCoins}코인</span>
-        <button type="button" class="st-btn is-outline is-sm" id="st-btn-logout">로그아웃</button>
+        <button type="button" data-page-qr>접속 QR</button><button type="button" class="st-btn is-outline is-sm" id="st-btn-logout">로그아웃</button>
       </div>
     </header>
   `;

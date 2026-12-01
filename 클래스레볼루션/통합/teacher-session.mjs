@@ -18,7 +18,7 @@ export function requireTeacher(){
     const dialog=document.createElement('dialog');
     dialog.setAttribute('aria-label','교사 로그인');
     dialog.className='cr-login';
-    dialog.innerHTML='<div class="cr-brand-band"><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</div><form><h2>교사 로그인</h2><label>아이디<input name="username" autocomplete="username" required autofocus></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><p role="status"></p><button class="cr-primary">로그인</button></form>';
+    dialog.innerHTML='<div class="cr-brand-band"><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</div><form><h2>교사 로그인</h2><label>아이디<input name="username" autocomplete="username" required autofocus></label><label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label><p role="status"></p><button class="cr-primary">로그인</button><button type="button" data-page-qr>접속 QR</button></form>';
     document.body.append(dialog);dialog.showModal();dialog.oncancel=e=>e.preventDefault();
     const form=dialog.querySelector('form');
     function complete(){

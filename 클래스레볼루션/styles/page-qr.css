@@ -1,0 +1,15 @@
+button[data-page-qr], .page-qr-dialog button {
+  border: 1px solid #d8d4bd; border-radius: .7rem; background: #fffdf2;
+  color: #514b32; font: inherit; font-weight: 650; padding: .45em .7em; cursor: pointer;
+}
+.cr-login [data-page-qr], .st-login-body [data-page-qr] {display:block; margin:.65rem auto 0;}
+dialog.page-qr-dialog {
+  box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(24rem,94vw);
+  max-height:92dvh; overflow:auto; padding:1.2rem; border:1px solid #dbd5c3; border-radius:1rem;
+  background:#fffdf6; color:#38372e; text-align:center; box-shadow:0 .6rem 2rem #302b2926;
+}
+.page-qr-dialog::backdrop {background:#24231dcc;}
+.page-qr-dialog h2 {font-size:1.15rem; margin:.4rem;}
+.page-qr-dialog p {font-size:.9rem;}
+.page-qr-dialog canvas {position:static; width:auto; height:auto; max-width:100%; image-rendering:pixelated;}
+.page-qr-dialog a {display:block; overflow-wrap:anywhere; font-size:.85rem; color:#436047; margin:.5rem 0 1rem;}
