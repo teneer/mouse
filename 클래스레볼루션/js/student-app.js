@@ -1659,22 +1659,29 @@ function renderSharedGalleryHtml(asg) {
 }
 
 async function bootstrapStudentApp() {
-  const previousServer=loadSavedServer();
+  const previousServer = loadSavedServer();
   const hashServer = parseStudentConnectHash(location.hash);
+  if (location.hash.startsWith('#CR2S.') && !hashServer) {
+    appEl.textContent = '학생 접속 링크를 읽을 수 없습니다. 선생님이 공유한 링크를 다시 열어 주세요.';
+    return;
+  }
+  const scopedKey = server => 'cr2_student_session_v2:' + JSON.stringify([
+    server?.config?.projectId || '', server?.classId || 'local',
+  ]);
+  const oldSession = localStorage.getItem('cr2_student_session_v1');
+  if (oldSession) {
+    const previousKey = scopedKey(previousServer);
+    if (!localStorage.getItem(previousKey)) localStorage.setItem(previousKey, oldSession);
+    localStorage.removeItem('cr2_student_session_v1');
+  }
+  const serverInfo = hashServer || previousServer;
   if (hashServer) {
     saveServer(hashServer);
     history.replaceState(null, '', location.pathname + location.search);
+  } else if (serverInfo) {
+    sessionStorage.setItem(SERVER_CACHE_KEY, JSON.stringify(serverInfo));
   }
-  const serverInfo = hashServer || loadSavedServer();
-  if(serverInfo)sessionStorage.setItem(SERVER_CACHE_KEY,JSON.stringify(serverInfo));
-  sessionKey='cr2_student_session_v2:'+JSON.stringify([serverInfo?.config?.projectId || '',serverInfo?.classId || 'local']);
-  const oldSession=localStorage.getItem('cr2_student_session_v1');
-  if(oldSession){
-    const sameClass=(previousServer?.classId||'local')===(serverInfo?.classId||'local')
-      && (previousServer?.config?.projectId||'')===(serverInfo?.config?.projectId||'');
-    if(sameClass && !loadSavedSession())saveSession(oldSession);
-    localStorage.removeItem('cr2_student_session_v1');
-  }
+  sessionKey = scopedKey(serverInfo);
   loggedStudentId = loadSavedSession();
   window.addEventListener('storage',event=>{
     if(event.key!==sessionKey && event.key!==null)return;
