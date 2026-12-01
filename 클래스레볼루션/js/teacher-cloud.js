@@ -20,8 +20,10 @@ export const logout = () => signOut(auth);
 function login() {
   return new Promise((resolve, reject) => {
     const dialog = document.createElement("dialog");
+    dialog.className="cr-login";
+    dialog.setAttribute("aria-label","Firebase 교사 로그인");
     dialog.innerHTML =
-      '<form><h2>교사 로그인</h2><label>이메일 <input type="email" autocomplete="username" required></label><label>비밀번호 <input type="password" autocomplete="current-password" required></label><p role="status"></p><button>로그인</button> <button type="button">비밀번호 설정 메일 받기</button></form>';
+      '<div class="cr-brand-band"><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</div><form><h2>Firebase 교사 로그인</h2><label>이메일 <input type="email" autocomplete="username" required></label><label>비밀번호 <input type="password" autocomplete="current-password" required></label><p role="status"></p><button class="cr-primary">로그인</button><button class="cr-secondary" type="button">비밀번호 설정 메일 받기</button></form>';
     document.body.append(dialog);
     dialog.showModal();
     const [email, password] = dialog.querySelectorAll("input"),

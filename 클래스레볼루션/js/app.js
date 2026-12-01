@@ -355,4 +355,4 @@ async function bootstrap() {
   switchMode(currentMode);
 }
 
-bootstrap();
+export const ready=bootstrap();

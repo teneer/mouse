@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#efeee3">
-  <title>Class123 - 클래스123 복원 웹</title>
+  <title>클래스레볼루션 · 학급 홈</title>
   <link rel="stylesheet" href="styles/base.css?v=20261126u">
   <link rel="stylesheet" href="styles/layout.css?v=lesson-nav-1">
   <link rel="stylesheet" href="styles/students.css?v=20261126u">
@@ -39,9 +39,10 @@
     }
   }
   </script>
-</head>
+<link rel="stylesheet" href="styles/entry.css?v=entry-1"></head>
 <body>
-  <div class="stage-viewport" id="stage-viewport">
+  <div id="home-start" role="status" aria-live="polite"><span class="cr-sprout" aria-hidden="true"></span><p>학급을 여는 중입니다…</p><button type="button" hidden>다시 열기</button></div>
+  <div class="stage-viewport" id="stage-viewport" inert>
     <div class="stage-16x9" id="stage-16x9">
       <div class="app-shell">
         <div class="app-body">
@@ -129,11 +130,12 @@
         <form class="dialog-card" id="settings-form">
           <div class="dialog-header">
             <h2 id="settings-dialog-title">학급 및 앱 설정</h2>
-            <button type="button" id="server-settings-open">수업 서버 설정</button><button type="button" id="teacher-logout">교사 로그아웃</button>
-            <a id="cloud-home-link" href="?classroom=1">Firebase 교사 학급 열기</a>
             <button type="button" class="dialog-close" data-close-dialog>&times;</button>
           </div>
           <div class="dialog-body">
+            <div class="class-settings-links">            <button type="button" id="server-settings-open">수업 서버 설정</button><button type="button" id="teacher-logout">교사 로그아웃</button>
+            <a id="cloud-home-link" href="?classroom=1">Firebase 교사 학급 열기</a>
+</div>
             <label class="field-label">
               <span>학급 이름</span>
               <input type="text" name="className" maxlength="40" required placeholder="예: 송송반 5기">
@@ -222,7 +224,7 @@
       }
     })();
   </script>
-  <dialog id="server-settings" style="width:min(42rem,90vw);max-height:85vh;overflow:auto;padding:1.5rem"><button type="button" id="server-settings-close">닫기</button>
+  <dialog id="server-settings"><button type="button" id="server-settings-close">닫기</button>
       <h1>Firebase 연결 관리</h1>
       <details>
         <summary>앱 실행 구조와 과제·수업의 차이</summary>
@@ -411,7 +413,17 @@
     async function openSettings(){await import('./통합/firebase-admin.js');if(!settings.open)settings.showModal();}
     document.getElementById('server-settings-open').onclick=openSettings;
     document.getElementById('server-settings-close').onclick=()=>settings.close();
-    await import('./js/app.js?v=teacher-login-1');
+    const start=document.getElementById('home-start');
+    try {
+      const {ready}=await import('./js/app.js?v=entry-ready-1');
+      await ready;
+      document.getElementById('stage-viewport')?.removeAttribute('inert');
+      start.hidden=true;
+    } catch(error) {
+      console.error(error);
+      start.querySelector('p').textContent='학급 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
+      const retry=start.querySelector('button');retry.hidden=false;retry.onclick=()=>location.reload();
+    }
     if(new URLSearchParams(location.search).get('settings')==='server')await openSettings();
   </script>
 </body>

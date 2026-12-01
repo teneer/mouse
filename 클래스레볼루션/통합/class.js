@@ -702,6 +702,7 @@ async function draw() {
     ? "교사 리모컨"
     : name(actor);
   nav.innerHTML = teacher() ? tabs.map((x) => btn("tab", x, x)).join("") : "";
+  for(const button of nav.querySelectorAll("button"))button.setAttribute("aria-current",String(button.dataset.value===tab));
   if (!teacher()) {
     root.innerHTML = student(s);
     return;

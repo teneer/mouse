@@ -369,13 +369,11 @@ function renderLogin() {
   appEl.innerHTML = `
     <div class="st-login-screen">
       <form class="st-login-wrap" id="st-login-form">
-        <div class="st-login-topbar">
-          <span>🌱 클래스레볼루션2 · 학생 대시보드</span>
-        </div>
+        <div class="cr-brand-band"><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</div>
         <div class="st-login-body">
           <span class="st-login-badge">${dataMode === 'cloud' ? '☁️ 학급 서버 연결됨' : '💻 로컬 학급 연결됨'}</span>
-          <h1>${esc(classData.className || '클래스레볼루션2')}</h1>
-          <p class="st-login-sub">선생님이 알려주신 아이디와 비밀번호를 입력해 내 대시보드로 들어가세요.</p>
+          <h1>학생 로그인</h1>
+          <p class="st-login-sub">${esc(classData.className || "우리 반")} · 선생님이 정한 아이디로 로그인하세요.</p>
           ${loginError ? `<p class="st-error" role="alert">${esc(loginError)}</p>` : ''}
           <label class="st-field">
             <span>아이디</span>
@@ -388,7 +386,7 @@ function renderLogin() {
               <button type="button" class="st-pw-toggle" id="st-toggle-pw" aria-label="비밀번호 표시 전환">보기</button>
             </div>
           </label>
-          <button type="submit" class="st-btn is-primary" style="margin-top:6px;width:100%;font-size:16px;">내 대시보드 입장하기</button>
+          <button type="submit" class="st-btn is-primary" >로그인</button>
         </div>
       </form>
     </div>

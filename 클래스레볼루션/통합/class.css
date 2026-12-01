@@ -13,10 +13,10 @@
 }
 body {
   margin: 0;
-  background: #f3f5f8;
-  color: #19283c;
+  background: #efeee3;
+  color: #4a4235;
   font:
-    16px/1.5 system-ui,
+    16px/1.5 "Pretendard", "Malgun Gothic", system-ui,
     sans-serif;
 }
 header,
@@ -47,10 +47,10 @@ textarea {
 }
 button,
 a {
-  color: #174881;
+  color: #5f4a29;
 }
 button {
-  border: 1px solid #b7c7d6;
+  border: 1px solid #d6cebc;
   background: white;
   min-height: 44px;
   padding: 6px 13px;
@@ -58,13 +58,15 @@ button {
   cursor: pointer;
 }
 button[aria-current="true"] {
-  background: #174881;
-  color: white;
+  background: #ffe838;
+  border-color:#dcc532;
+  color:#493b1c;
+  font-weight:800;
 }
 article,
 section {
   background: white;
-  border: 1px solid #dae0e8;
+  border: 1px solid #dedad0;
   border-radius: 12px;
   padding: 14px;
   margin: 8px 0;
@@ -74,7 +76,7 @@ select,
 textarea {
   max-width: 100%;
   padding: 8px;
-  border: 1px solid #adb9c6;
+  border: 1px solid #cfc8b9;
   border-radius: 6px;
 }
 textarea {
@@ -104,12 +106,12 @@ h3 {
   gap: 4px;
 }
 .selected {
-  background: #d8eeda;
+  background: #fff2a3;
 }
 #status {
   position: sticky;
   bottom: 0;
-  background: #f3f5f8;
+  background: #efeee3;
 }
 a {
   overflow-wrap: anywhere;
@@ -131,3 +133,15 @@ button:disabled {
     padding: 8px;
   }
 }
+
+header {padding-block:16px 8px;}
+header strong {font-size:20px;letter-spacing:-.045em;}
+header #who {margin-right:auto;color:#605742;font-size:14px;}
+header a {font-weight:700;text-underline-offset:3px;}
+nav {gap:5px;}
+nav button {min-height:40px;padding:7px 16px;border-radius:10px;}
+main section,main article {box-shadow:0 2px 6px #4a42350d;}
+main button:hover,nav button:hover {border-color:#b99c46;}
+main details summary {cursor:pointer;font-weight:700;}
+button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid #86661b;outline-offset:2px;}
+@media(max-width:600px){nav{flex-wrap:nowrap;overflow-x:auto;}nav button{flex:none;}header,nav,main,#status{padding-inline:12px;}}

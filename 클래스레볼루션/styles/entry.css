@@ -1,0 +1,66 @@
+/* 학급 홈의 크림색 바탕, 새싹 표시, 노란 동작 버튼을 진입 화면에도 사용한다. */
+.cr-login, .st-login-wrap, #server-settings, #home-start {
+  --ink: #4a4235;
+  --line: #dedad0;
+  --gold: #ffd633;
+  box-sizing: border-box;
+  color: var(--ink);
+  font-family: "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+}
+.cr-login, .st-login-wrap {
+  width: min(398px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 40px #493e2821;
+  overflow: auto;
+}
+.cr-login::backdrop, .st-login-screen, #home-start {
+  background: radial-gradient(#cfcbb8 1px,transparent 1px) 0 0 / 18px 18px, #efeee3;
+}
+.st-login-screen {min-height:100dvh;padding:12px 0;}
+.cr-brand-band {
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;align-items:center;min-height:88px;padding:0 26px;
+  background:#fff6ba;border-bottom:1px solid #eee1a8;color:#554429;
+  font-size:16px;line-height:1.25;font-weight:800;letter-spacing:-.045em;
+}
+.cr-brand-band::after {
+  content:"";position:absolute;z-index:-1;inset:5px 18px 0 auto;width:90px;
+  background:url("../assets/avatars/still/avatar_001_000.png") bottom right / contain no-repeat;
+}
+.cr-sprout {display:inline-block;position:relative;width:26px;height:26px;margin-right:8px;border-radius:8px;background:#74ad37;}
+.cr-sprout::before,.cr-sprout::after {content:"";position:absolute;background:white;width:9px;height:7px;top:8px;left:5px;border-radius:2px 8px 2px 8px;transform:rotate(7deg);}
+.cr-sprout::after {left:13px;top:7px;transform:scaleX(-1) rotate(7deg);}
+.cr-login form, .st-login-wrap .st-login-body {display:grid;gap:15px;margin:0;padding:24px clamp(18px,5vw,30px) 28px;}
+.cr-login h2,.st-login-wrap h1 {margin:0 0 4px;color:var(--ink);font-size:25px;line-height:1.25;letter-spacing:-.055em;}
+.cr-login label,.st-login-wrap .st-field {display:grid;gap:6px;margin:0;text-align:left;font-size:14px;font-weight:700;color:var(--ink);}
+.cr-login input,.st-login-wrap .st-field input,#server-settings :is(input,textarea,select) {box-sizing:border-box;width:100%;min-width:0;min-height:46px;padding:10px 12px;border:1px solid #cfc8b9;border-radius:9px;background:#fffefa;color:var(--ink);font:inherit;font-size:16px;}
+.cr-login input:focus-visible,.st-login-wrap input:focus-visible,#server-settings :focus-visible {outline:2px solid #886600;outline-offset:2px;}
+.cr-login .cr-primary,.st-login-wrap .st-btn.is-primary,#server-settings form button:not([type=button]) {min-height:46px;padding:10px 16px;border:1px solid #e1b91c;border-radius:10px;background:var(--gold);color:#443610;font:inherit;font-weight:800;cursor:pointer;}
+.cr-login .cr-primary:hover,.st-login-wrap .st-btn.is-primary:hover {background:#f8cd21;}
+.cr-login [role=status],.st-login-wrap .st-error {margin:0;color:#923a2d;font-size:14px;}
+.cr-login [role=status]:empty {display:none;}
+.cr-login .cr-secondary {background:white;color:#635439;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:14px;}
+.st-login-wrap .st-login-sub {margin:0;color:#665f50;}
+.st-login-wrap .st-login-badge {justify-self:start;margin:0;}
+.st-login-wrap .st-pw-wrap input {padding-right:68px;}
+#home-start:not([hidden]) {position:fixed;inset:0;z-index:99999;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px;font-weight:700;}
+#home-start [hidden] {display:none;}
+#home-start p {margin:0;}
+#server-settings {width:min(640px,calc(100% - 24px));max-height:88dvh;padding:clamp(16px,4vw,28px);border:1px solid var(--line);border-radius:16px;background:#fffefa;box-shadow:0 16px 42px #4033202b;overflow:auto;line-height:1.55;}
+#server-settings::backdrop {background:#3f372a69;}
+#server-settings h1 {margin:0 44px 18px 0;font-size:23px;}
+#server-settings h2 {margin:0 0 10px;font-size:18px;}
+#server-settings section,#server-settings details {border:1px solid var(--line);background:white;border-radius:12px;padding:14px;margin:10px 0;}
+#server-settings label {display:block;margin:8px 0;font-weight:700;}
+#server-settings form button,#server-settings-close {margin:6px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#f6f3e8;cursor:pointer;}
+#server-settings-close {float:right;}
+#server-settings fieldset {min-width:0;border:none;padding:0;}
+#server-settings a,.class-settings-links a {color:#64532c;text-underline-offset:3px;overflow-wrap:anywhere;}
+.class-settings-links {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;}
+.class-settings-links :is(button,a) {padding:8px 11px;border:1px solid #dedad0;border-radius:8px;background:#faf8ef;color:#514833;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;}
