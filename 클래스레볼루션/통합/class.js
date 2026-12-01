@@ -1,3 +1,4 @@
+import {requireTeacher,teacherRoom,rememberTeacherRoom} from "./teacher-session.mjs";
 import { uploadSubmission, showDriveFile } from "./submission-files.mjs";
 import { chooseLibraryFile } from "./lesson-library.mjs";
 import { decodeAccess, serviceUrl } from "./runtime-url.mjs";
@@ -14,7 +15,7 @@ const esc = (x) =>
       ],
   );
 const token =
-  location.hash.slice(1) || sessionStorage.getItem("class-access") || "";
+  location.hash.slice(1) || sessionStorage.getItem("class-access") || teacherRoom() || "";
 if (token) {
   sessionStorage.setItem("class-access", token);
   history.replaceState(null, "", location.pathname + location.search);
@@ -81,6 +82,7 @@ const name = (k) =>
   data.state.peers?.find((x) => x.id === k)?.name ||
   k;
 async function api(path, body) {
+  if(!token)return (await import("./device-lesson.mjs")).deviceLesson(path,body);
   const r = await fetch(serviceUrl(token, path), {
     headers: {
       Authorization: "Bearer " + token,
@@ -275,10 +277,10 @@ function recognition(s) {
 function manage(s) {
   return (
     "<section>" +
-    '<h3>Firebase 수업 서버</h3><p><a href="firebase-admin.html">연결 설정 및 안내</a></p></section><section>' +
+    '<h3>Firebase 수업 서버</h3><p><a href="../index.html?settings=server">연결 설정 및 안내</a></p></section><section>' +
     btn("roster", "이 브라우저의 기존 학급 명단·점수 가져오기") +
-    "<p>학생에게 본인의 링크만 전달하세요.</p>" +
-    s.students
+    (token?"<p>학생에게 본인의 링크만 전달하세요.</p>":"<p>이 기기의 수업 리모컨입니다. 학생 기기와 실시간 수업을 하려면 학급 홈에서 수업 서버를 연결하세요.</p>") +
+    s.students.filter(x=>data.tokens[x.id])
       .map(
         (x) =>
           "<p>" +
@@ -720,8 +722,10 @@ async function draw() {
   )(s);
 }
 async function refresh(force = false) {
-  const next = await api("state"),
-    signature = JSON.stringify(next),
+  const next = await api("state");
+  if(next.actor==="teacher"){await requireTeacher();if(token)rememberTeacherRoom(token);}
+  else document.querySelector("header a").hidden=true;
+  const signature = JSON.stringify(next),
     current = next.state.session?.id || "";
   if (!force && signature === latest) return;
   if (
@@ -1052,30 +1056,14 @@ setInterval(async () => {
     syncing = false;
   }
 }, 2500);
-if (!token) {
-  root.innerHTML =
-    '<p><a href="firebase-admin.html">관리자 · Firebase 연결 설정 및 안내</a></p><form><h2>수업 연결</h2><label>학급 전용 접속 링크<input id="access-link" type="password" autocomplete="off" required></label><button>연결</button></form>';
-  root.querySelector("form").onsubmit = (event) => {
-    event.preventDefault();
-    try {
-      const input = val("access-link").trim();
-      const access = input.startsWith("FB1.")
-        ? input
-        : new URL(input).hash.slice(1);
-      if (!decodeAccess(access))
-        throw Error("교사가 발급한 Firebase 수업 링크를 입력하세요.");
-      location.replace(location.pathname + "#" + access);
-      location.reload();
-    } catch (error) {
-      status.textContent = error.message;
-    }
-  };
-} else
+if(!token)await requireTeacher();
   refresh(true).catch(
     () =>
       (status.textContent =
         "학급 전용 Firebase 접속 링크를 여세요. 학생 링크는 교사의 관리 화면에서 발급합니다. 로컬 시험 환경에서는 터미널의 주소를 사용하세요."),
   );
 setInterval(() => {
-  if (!busy && token) refresh().catch((e) => (status.textContent = e.message));
+  if (!busy) refresh().catch((e) => (status.textContent = e.message));
 }, 1500);
+
+window.addEventListener("storage",e=>{if(!token && e.key==="classrevolution.teacher.room" && teacherRoom())location.reload();});

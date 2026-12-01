@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html lang="ko"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1.0" name="viewport"/><meta content="light" name="color-scheme"/><title>만능칠판 8 · 온라인 교생쌤</title><link rel="stylesheet" href="lesson.css"><script type="module" src="lesson.js?v=firebase-1"></script><link href="style.css?v=score-dialogs-1" rel="stylesheet"/><link href="dialog.css?v=help-1" rel="stylesheet"/><link href="score/celebration.css?v=motion-1" rel="stylesheet"/><link href="score/pursuit-alert.css?v=pursuit-alert-1" rel="stylesheet"/></head>
+<html lang="ko"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1.0" name="viewport"/><meta content="light" name="color-scheme"/><title>만능칠판 8 · 온라인 교생쌤</title><link rel="stylesheet" href="lesson.css"><link href="style.css?v=score-dialogs-1" rel="stylesheet"/><link href="dialog.css?v=help-1" rel="stylesheet"/><link href="score/celebration.css?v=motion-1" rel="stylesheet"/><link href="score/pursuit-alert.css?v=pursuit-alert-1" rel="stylesheet"/></head>
 <body>
 <div id="canvas-container"><canvas aria-label="만능칠판 작업 영역" id="whiteboardCanvas"></canvas></div>
 <aside id="scorePanel" class="score-panel" aria-label="학급 점수판" aria-hidden="true" inert>
@@ -207,7 +207,7 @@
 </div>
 <input accept=".png,.jpg,.jpeg,.gif,.pdf" hidden="" id="fileInput" multiple="" type="file"/><input accept=".json,application/json" hidden="" id="backupInput" type="file"/>
 <div hidden="" id="dropOverlay">PNG · JPG · GIF · PDF 파일을 여기에 놓으세요.</div><div aria-hidden="true" hidden="" id="busyOverlay"></div><div hidden="" id="fatalError" role="alert"></div>
-<script src="./js/fabric-5.3.1.min.js"></script><script src="script.js?v=goal-table-1" type="module"></script>
+<script src="./js/fabric-5.3.1.min.js"></script><script type="module">import {requireTeacher} from '../클래스레볼루션/통합/teacher-session.mjs';await requireTeacher();await Promise.all([import('./lesson.js?v=teacher-login-1'),import('./script.js?v=goal-table-1')]);</script>
 <div id="answerCoverRenameModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="answerCoverRenameTitle"><div class="modal-content"><header class="dialog-header"><h2 id="answerCoverRenameTitle">가리개 이름 변경</h2><button type="button" class="dialog-close" aria-label="닫기" data-close="answerCoverRenameModal">×</button></header><form id="answerCoverRenameForm"><label for="answerCoverName">이름</label> <input id="answerCoverName" type="text" required maxlength="40"><div class="modal-actions"><button type="submit" class="action-btn">저장</button></div></form></div></div><noscript>만능칠판을 사용하려면 JavaScript를 활성화해주세요.</noscript><div aria-label="객체 메뉴" hidden="" id="objectContextMenu" role="menu">
 <div class="context-palette" role="group" aria-label="색상">
   <span aria-hidden="true">색상</span><div class="quick-colors" id="contextColors"></div>

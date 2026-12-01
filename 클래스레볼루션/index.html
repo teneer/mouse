@@ -21,7 +21,7 @@
     "imports": {
       "./js/app.js": "./js/app.js?v=20261126u",
       "./js/audio.js": "./js/audio.js?v=20261126u",
-      "./js/cloud-sync.js": "./js/cloud-sync.js?v=20261126u",
+      "./js/cloud-sync.js": "./js/cloud-sync.js?v=school-session-2",
       "./js/doc-importer.js": "./js/doc-importer.js?v=20261126u",
       "./js/effects.js": "./js/effects.js?v=20261126u",
       "./js/quiz-csv.js": "./js/quiz-csv.js?v=20261126u",
@@ -129,6 +129,7 @@
         <form class="dialog-card" id="settings-form">
           <div class="dialog-header">
             <h2 id="settings-dialog-title">학급 및 앱 설정</h2>
+            <button type="button" id="server-settings-open">수업 서버 설정</button><button type="button" id="teacher-logout">교사 로그아웃</button>
             <a id="cloud-home-link" href="?classroom=1">Firebase 교사 학급 열기</a>
             <button type="button" class="dialog-close" data-close-dialog>&times;</button>
           </div>
@@ -221,6 +222,197 @@
       }
     })();
   </script>
-  <script type="module" src="js/app.js?v=20261126u"></script>
+  <dialog id="server-settings" style="width:min(42rem,90vw);max-height:85vh;overflow:auto;padding:1.5rem"><button type="button" id="server-settings-close">닫기</button>
+      <h1>Firebase 연결 관리</h1>
+      <details>
+        <summary>앱 실행 구조와 과제·수업의 차이</summary>
+        <p>
+          GitHub Pages가 화면을 열고, 기존 과제는 Firebase 웹 설정으로
+          Firestore에 연결합니다. 통합수업은 개인별 링크로 Firebase 수업 함수에
+          접속합니다. 함수가 교사·학생·칠판 권한을 확인하고 수업 상태를
+          Firestore에 기록합니다.
+        </p>
+        <p>
+          과제는 제출·채점·피드백을 과제별로 보관하고, 수업은 현재 장면과 학생
+          응답을 실시간 활동 단위로 관리합니다. 파일 제출과 교사 조회가 겹치지만
+          현재 제출함과 연결 설정은 각각 운영됩니다.
+        </p>
+        <p>
+          통합수업 제출 파일은 학생 기기에서 교사 Drive로 전송됩니다.
+          온라인교생쌤의 장면·음성·영상은 교사 PC 폴더에서 읽습니다. 기존
+          쑥쑥점수 원장과 체크표 편집은 원본 브라우저에 남아 있습니다.
+        </p>
+      </details>
+      <section>
+        <h2>교사용 연결</h2>
+        <p>
+          발급받은 교사용 학급 링크를 입력하세요. 수업 서버에 접속해 학급과 교사
+          권한을 확인합니다.
+        </p>
+        <form id="connect">
+          <label for="access">교사용 학급 링크 또는 접속 코드</label
+          ><br /><input
+            id="access"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            required
+            style="width: min(100%, 36rem)"
+          />
+          <button>서버 연결 확인</button>
+        </form>
+        <details>
+          <summary>Firebase 프로젝트 정보로 연결</summary>
+          <form id="project-connect">
+            <p>
+              이미 준비된 학급의 프로젝트 ID(또는 Firebase 웹 앱 설정 JSON),
+              학급 ID, 발급받은 교사 키를 입력하세요.
+            </p>
+            <label
+              >프로젝트 ID 또는 설정 JSON<textarea
+                id="project"
+                required
+              ></textarea>
+            </label>
+            <label>학급 ID<input id="room" required /></label>
+            <label
+              >교사 키<input
+                id="teacher-key"
+                type="password"
+                autocomplete="off"
+                required
+            /></label>
+            <button>학급 서버 연결</button>
+          </form>
+        </details>
+        <p id="feedback" role="status" aria-live="polite"></p>
+        <p id="details"></p>
+        <a id="enter" href="통합/index.html?tab=manage" hidden>학급 관리 열기</a>
+        <button id="clear" type="button" hidden>이 탭의 연결 해제</button>
+      </section>
+      <section>
+        <h2>학생 제출용 Google Drive</h2>
+        <form id="drive-form">
+          <fieldset id="drive-fields" disabled>
+            <ol>
+              <li>
+                <button type="button" id="copy-script">
+                  학급용 스크립트 복사
+                </button>
+              </li>
+              <li>
+                <a
+                  href="https://script.google.com/home/projects/create"
+                  target="_blank"
+                  rel="noopener"
+                  >교사 계정에서 Apps Script 열기</a
+                >
+                → 붙여넣기 → 배포 → 새 배포 → 웹 앱. 실행 사용자는 '나', 액세스
+                권한은 '모든 사용자'로 선택하고 승인하세요.
+              </li>
+              <li>
+                배포된 웹 앱 주소를 입력하고 저장하세요. 처음 연결할 때 교사
+                Drive에 학급 제출 폴더가 생깁니다.
+              </li>
+            </ol>
+            <textarea
+              id="script-text"
+              hidden
+              readonly
+              aria-label="수동 복사용 학급 스크립트"
+            ></textarea>
+            <label
+              >웹 앱 주소<input
+                type="url"
+                id="drive-url"
+                placeholder="https://script.google.com/macros/s/…/exec"
+                required
+            /></label>
+            <details>
+              <summary>기존 통합수업 스크립트 연결</summary>
+              <label
+                >Drive 연결 키<input
+                  type="password"
+                  id="drive-key"
+                  autocomplete="off"
+                  minlength="32"
+                  maxlength="512"
+              /></label>
+            </details>
+            <button>Drive 확인 후 저장</button>
+          </fieldset>
+        </form>
+        <p id="drive-status" role="status" aria-live="polite"></p>
+        <a href="운영/Drive제출.gs" download>통합수업용 Apps Script 받기</a>
+      </section>
+      <section>
+        <h2>처음 연결하는 방법</h2>
+        <ol>
+          <li>
+            <a
+              href="https://console.firebase.google.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Firebase 콘솔 열기</a
+            >에서 학교 프로젝트를 선택합니다.
+          </li>
+          <li>
+            프로젝트 관리자가 전용 Firestore 데이터베이스
+            <code>classroom-runtime</code>과 <code>classroom</code> 수업 함수를
+            준비합니다. 배포와 파일 저장소 설정은
+            <a
+              href="https://github.com/teneer/mouse/blob/main/클래스레볼루션/운영/Firebase%20운영.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >운영 안내</a
+            >에서 확인할 수 있습니다.
+          </li>
+          <li>
+            배포 후 프로젝트 관리자가 <code>클래스레볼루션</code> 폴더에서
+            <code>node 운영/provision.mjs 프로젝트ID 학급ID</code>를 실행해 새
+            학급의 교사용 링크를 발급합니다. 기존 학급은 발급받은 링크를
+            사용하세요.
+          </li>
+          <li>
+            위에서 연결을 확인한 뒤 <strong>학급 관리 열기</strong>를 누릅니다.
+            명단을 연결하고 학생에게는 관리 화면의 개인별 학생 링크를
+            전달하세요.
+          </li>
+        </ol>
+        <p>
+          학급 홈의 과제·제출 연동에는 Firebase 웹 앱 설정을 사용합니다. 이 통합
+          수업 관리자 화면에는 <code>#FB1.</code>이 포함된 교사용 링크를
+          입력하세요.
+        </p>
+      </section>
+      <section>
+        <h2>파일 저장 위치 연결</h2>
+        <p>
+          학생 제출물은 교사 Google Drive에 저장됩니다. 교사 계정으로 Drive에
+          로그인하면 통합 수업의 기록에서 제출물을 조회하고 다운로드할 수
+          있습니다.
+        </p>
+        <p>
+          온라인교생쌤의 장면 JSON·캐릭터·음성·영상은 교사 PC의 클래스레볼루션
+          폴더 아래 <code>수업자료/학급ID</code>에서 불러옵니다. 자료를 사용하는
+          동안 PC 파일 서비스를 켜 두세요.
+        </p>
+        <a
+          href="https://github.com/teneer/mouse/blob/main/클래스레볼루션/운영/Firebase%20운영.md#학생-제출용-google-drive"
+          >교사 Drive와 PC 자료 폴더 연결 방법</a
+        >
+      </section>
+    </dialog>
+  <script type="module">
+    import {requireTeacher,logoutTeacher} from './통합/teacher-session.mjs';
+    await requireTeacher();
+    document.getElementById('teacher-logout').onclick=logoutTeacher;
+    const settings=document.getElementById('server-settings');
+    async function openSettings(){await import('./통합/firebase-admin.js');if(!settings.open)settings.showModal();}
+    document.getElementById('server-settings-open').onclick=openSettings;
+    document.getElementById('server-settings-close').onclick=()=>settings.close();
+    await import('./js/app.js?v=teacher-login-1');
+    if(new URLSearchParams(location.search).get('settings')==='server')await openSettings();
+  </script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import {studentVerifier} from "./student-password.mjs";
 // 클래스레볼루션2 독립 Firebase Firestore 동기화(cr2Classes) + 관리페이지 종속 학생 자동접속 URL + 구글 드라이브 Apps Script 브리지
 
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/11.10.0';
@@ -312,9 +313,9 @@ export async function syncTeacherStateToCloud(state) {
   if (!isCloudConnected() || !state) return;
   const { fs, db, classId } = fbRuntime;
   const classRef = fs.doc(db, 'cr2Classes', classId);
-  const publicStudents = (state.students || [])
+  const publicStudents = await Promise.all((state.students || [])
     .filter((s) => !s.trashed)
-    .map((s) => ({
+    .map(async (s) => ({
       id: s.id,
       number: s.number,
       name: s.name,
@@ -325,9 +326,9 @@ export async function syncTeacherStateToCloud(state) {
       score: s.score,
       absent: Boolean(s.absent),
       loginId: s.loginId || '',
-      loginPw: s.loginPw || '',
+      verifier: await studentVerifier(JSON.stringify([classId,s.id]),s.loginPw || ''),
       loginEnabled: s.loginEnabled !== false,
-    }));
+    })));
 
   await fs.setDoc(classRef, {
     className: state.classInfo?.name || '우리 반',

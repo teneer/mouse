@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 export function initial() {
   return {
     students: [],
@@ -18,7 +17,7 @@ export function initial() {
     selfVote: false,
   };
 }
-const id = () => randomUUID();
+const id = () => crypto.randomUUID();
 const check = (ok, msg) => {
   if (!ok) throw Error(msg);
 };

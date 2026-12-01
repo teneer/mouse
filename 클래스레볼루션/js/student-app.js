@@ -1,3 +1,4 @@
+import {matchesStudentPassword} from "./student-password.mjs";
 // 학생용 터치 친화형 카드 대시보드 (관리페이지 종속 자동 서버 접속 · ID/PW 로그인 · 황금알/모둠점수/쑥쑥점수/코인 요약 · 벤토 카드 허브 · 과제/퀘스트/사이버방)
 
 import { store, getStillAvatarUrl, todayIso, isStudentCyberAllowed, getStudentCyberCoins } from './store.js';
@@ -11,7 +12,7 @@ import {
 } from './cloud-sync.js';
 
 const SERVER_CACHE_KEY = 'cr2_student_server_v1';
-const SESSION_KEY = 'cr2_student_session_v1';
+let sessionKey = '';
 
 let dataMode = 'local'; // 'cloud' | 'local'
 let cloudClient = null;
@@ -79,18 +80,18 @@ function showStToast(msg) {
 }
 
 function loadSavedServer() {
-  try { return JSON.parse(localStorage.getItem(SERVER_CACHE_KEY) || 'null'); } catch { return null; }
+  try { return JSON.parse(sessionStorage.getItem(SERVER_CACHE_KEY) || localStorage.getItem(SERVER_CACHE_KEY) || 'null'); } catch { return null; }
 }
 function saveServer(info) {
-  try { localStorage.setItem(SERVER_CACHE_KEY, JSON.stringify(info)); } catch {}
+  try { sessionStorage.setItem(SERVER_CACHE_KEY, JSON.stringify(info)); localStorage.setItem(SERVER_CACHE_KEY, JSON.stringify(info)); } catch {}
 }
 function loadSavedSession() {
-  try { return localStorage.getItem(SESSION_KEY) || null; } catch { return null; }
+  try { return localStorage.getItem(sessionKey) || null; } catch { return null; }
 }
 function saveSession(studentId) {
   try {
-    if (studentId) localStorage.setItem(SESSION_KEY, studentId);
-    else localStorage.removeItem(SESSION_KEY);
+    if (studentId) localStorage.setItem(sessionKey, studentId);
+    else localStorage.removeItem(sessionKey);
   } catch {}
 }
 
@@ -208,7 +209,7 @@ function formatMmSs(totalSec) {
 }
 
 function getCurrentStudent() {
-  return (classData.students || []).find((s) => s.id === loggedStudentId) || null;
+  return (classData.students || []).find((s) => s.id === loggedStudentId && !s.trashed && s.loginEnabled!==false) || null;
 }
 
 /** 모둠별 합산/평균 + 교사 특별 모둠점수 계산 */
@@ -403,7 +404,7 @@ function renderLogin() {
     };
   }
 
-  appEl.querySelector('#st-login-form').onsubmit = (e) => {
+  appEl.querySelector('#st-login-form').onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const idIn = String(fd.get('loginId') || '').trim().toLowerCase();
@@ -421,7 +422,7 @@ function renderLogin() {
       renderLogin();
       return;
     }
-    if (String(found.loginPw ?? '') !== pwIn) {
+    if (!(await matchesStudentPassword(found,pwIn))) {
       loginError = '비밀번호가 일치하지 않습니다.';
       renderLogin();
       return;
@@ -1658,13 +1659,27 @@ function renderSharedGalleryHtml(asg) {
 }
 
 async function bootstrapStudentApp() {
+  const previousServer=loadSavedServer();
   const hashServer = parseStudentConnectHash(location.hash);
   if (hashServer) {
     saveServer(hashServer);
     history.replaceState(null, '', location.pathname + location.search);
   }
   const serverInfo = hashServer || loadSavedServer();
+  if(serverInfo)sessionStorage.setItem(SERVER_CACHE_KEY,JSON.stringify(serverInfo));
+  sessionKey='cr2_student_session_v2:'+JSON.stringify([serverInfo?.config?.projectId || '',serverInfo?.classId || 'local']);
+  const oldSession=localStorage.getItem('cr2_student_session_v1');
+  if(oldSession){
+    const sameClass=(previousServer?.classId||'local')===(serverInfo?.classId||'local')
+      && (previousServer?.config?.projectId||'')===(serverInfo?.config?.projectId||'');
+    if(sameClass && !loadSavedSession())saveSession(oldSession);
+    localStorage.removeItem('cr2_student_session_v1');
+  }
   loggedStudentId = loadSavedSession();
+  window.addEventListener('storage',event=>{
+    if(event.key!==sessionKey && event.key!==null)return;
+    if(loadSavedSession()!==loggedStudentId)location.reload();
+  });
 
   if (serverInfo?.config && serverInfo?.classId) {
     try {
@@ -1694,7 +1709,7 @@ async function bootstrapStudentApp() {
       });
       return;
     } catch (err) {
-      console.warn('[Student Cloud] fallback to local:', err);
+      appEl.textContent='학급 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하세요.';return;
     }
   }
 

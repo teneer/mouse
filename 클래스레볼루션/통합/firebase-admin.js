@@ -1,3 +1,4 @@
+import {teacherRoom,rememberTeacherRoom} from "./teacher-session.mjs";
 import { decodeAccess, serviceUrl } from "./runtime-url.mjs";
 const form = document.querySelector("#connect");
 const input = document.querySelector("#access");
@@ -5,7 +6,7 @@ const feedback = document.querySelector("#feedback");
 const details = document.querySelector("#details");
 const enter = document.querySelector("#enter");
 const clear = document.querySelector("#clear");
-const stored = () => sessionStorage.getItem("class-access") || "";
+const stored = () => teacherRoom() || sessionStorage.getItem("class-access") || "";
 let generation = 0;
 let verified = "";
 const byId = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ byId("copy-script").onclick = async () => {
     attempt = generation;
   if (!key) return;
   try {
-    const response = await fetch("../운영/Drive제출.gs", { cache: "no-store" });
+    const response = await fetch(new URL("../운영/Drive제출.gs",import.meta.url), { cache: "no-store" });
     if (!response.ok) throw Error("스크립트를 불러오지 못했습니다.");
     const template = await response.text();
     if (
@@ -191,7 +192,7 @@ async function verify(value) {
         "교사용 링크가 필요합니다. 학생·칠판 링크로는 관리할 수 없습니다.",
       );
     if (attempt !== generation) return;
-    sessionStorage.setItem("class-access", key);
+    sessionStorage.setItem("class-access", key);rememberTeacherRoom(key);
     input.value = "";
     details.textContent =
       "프로젝트 " +
@@ -236,7 +237,7 @@ clear.addEventListener("click", () => {
   if (verified) sessionStorage.removeItem(draftKey(verified));
   resetDrive();
   byId("teacher-key").value = "";
-  sessionStorage.removeItem("class-access");
+  sessionStorage.removeItem("class-access");rememberTeacherRoom("");
   sessionStorage.removeItem("score-source");
   details.textContent = "";
   input.value = "";

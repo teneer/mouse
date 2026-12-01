@@ -32,11 +32,15 @@ if(token?.startsWith('score=')){
 
   const sync = async () => {
     try {
-      const res = await fetch(serviceUrl(token, "state"), {
-        headers: { Authorization: "Bearer " + token },
-      });
-      if (!res.ok) throw Error();
-      const { actor, state: s } = await res.json();
+      let result;
+      if(token==="device-lesson"){
+        result=(await import('../클래스레볼루션/통합/device-lesson.mjs')).deviceBoard();
+      }else{
+        const res=await fetch(serviceUrl(token,"state"),{headers:{Authorization:"Bearer "+token}});
+        if(!res.ok)throw Error();
+        result=await res.json();
+      }
+      const {actor,state:s}=result;
       if (actor !== "board") throw Error();
       const signature = JSON.stringify([
         s.scene,

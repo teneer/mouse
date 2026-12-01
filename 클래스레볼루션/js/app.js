@@ -157,7 +157,7 @@ async function bootstrap() {
   if(new URLSearchParams(location.search).get('classroom')==='1'){
     try{await store.initTeacherCloud();}catch(error){const message=document.createElement('p');message.textContent=error.message;const back=document.createElement('a');back.href='index.html';back.textContent='학급 홈으로';document.body.replaceChildren(message,back);return;}
     const settings=document.querySelector('#cloud-home-link');
-    settings.textContent='교사 로그아웃';
+    settings.textContent='Firebase 연결 종료';
     settings.onclick=async e=>{e.preventDefault();await (await import('./teacher-cloud.js')).logout();location.replace('index.html');};
   }else await store.init();
   setActiveModeProvider(() => currentMode);
