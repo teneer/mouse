@@ -2,6 +2,7 @@ import {app,db} from "../통합/spark-project.mjs";
 import {scoreSummary} from "../통합/score-summary.mjs";
 import {
   getAuth,
+  onAuthStateChanged,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut,
@@ -23,12 +24,21 @@ function login() {
     dialog.className="cr-login";
     dialog.setAttribute("aria-label","Firebase 교사 로그인");
     dialog.innerHTML =
-      '<div class="cr-brand-band"><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</div><form><h2>Firebase 교사 로그인</h2><label>이메일 <input type="email" autocomplete="username" required></label><label>비밀번호 <input type="password" autocomplete="current-password" required></label><p role="status"></p><button class="cr-primary">로그인</button><button class="cr-secondary" type="button">비밀번호 설정 메일 받기</button></form>';
+      '<div class="cr-brand-band"><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</div><form><h2>Firebase 교사 로그인</h2><label>이메일 <input type="email" autocomplete="username" required></label><label>비밀번호 <input type="password" autocomplete="current-password" required></label><p role="status"></p><button class="cr-primary">로그인</button><button class="cr-secondary" type="button">비밀번호 설정 메일 받기</button><details class="qr-options"><summary>다른 기기에서 열기</summary><button type="button" data-page-qr>이 화면 접속 QR</button></details></form>';
     document.body.append(dialog);
     dialog.showModal();
     const [email, password] = dialog.querySelectorAll("input"),
       status = dialog.querySelector("p");
+    const unsubscribe = onAuthStateChanged(auth, user => {
+      if (user) {
+        unsubscribe();
+        dialog.close();
+        dialog.remove();
+        resolve();
+      }
+    });
     dialog.oncancel = () => {
+      unsubscribe();
       dialog.remove();
       reject(Error("로그인이 취소되었습니다."));
     };
@@ -40,9 +50,6 @@ function login() {
           email.value.trim(),
           password.value,
         );
-        dialog.close();
-        dialog.remove();
-        resolve();
       } catch {
         status.textContent = "교사 이메일과 비밀번호를 확인하세요.";
       }

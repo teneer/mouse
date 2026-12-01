@@ -37,7 +37,17 @@ export function requireTeacher(){
   });
   return pending;
 }
-export function logoutTeacher(){
+export function acceptTeacherSession(){
+  protectedPage = true;
+  localStorage.setItem('classrevolution.teacher.firebase', '1');
+  localStorage.setItem(sessionKey, '1');
+}
+export async function logoutTeacher(){
+  if (localStorage.getItem('classrevolution.teacher.firebase')) {
+    try { await (await import('../js/teacher-cloud.js')).logout(); }
+    catch { window.alert('로그아웃하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.'); return; }
+    localStorage.removeItem('classrevolution.teacher.firebase');
+  }
   sessionStorage.removeItem("class-access");
   localStorage.removeItem(roomKey);localStorage.removeItem(sessionKey);
   location.reload();

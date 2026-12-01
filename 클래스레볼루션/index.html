@@ -407,7 +407,9 @@
     </dialog>
   <script type="module">
     import {requireTeacher,logoutTeacher} from './통합/teacher-session.mjs';
-    await requireTeacher();
+    const {useCloudHome} = await import('./통합/cloud-home.mjs');
+    const useFirestore = useCloudHome();
+    if (!useFirestore) await requireTeacher();
     document.getElementById('teacher-logout').onclick=logoutTeacher;
     const settings=document.getElementById('server-settings');
     async function openSettings(){await import('./통합/firebase-admin.js');if(!settings.open)settings.showModal();}
@@ -415,13 +417,13 @@
     document.getElementById('server-settings-close').onclick=()=>settings.close();
     const start=document.getElementById('home-start');
     try {
-      const {ready}=await import('./js/app.js?v=entry-ready-1');
+      const {ready}=await import('./js/app.js?v=cloud-default-1');
       await ready;
       document.getElementById('stage-viewport')?.removeAttribute('inert');
       start.hidden=true;
     } catch(error) {
       console.error(error);
-      start.querySelector('p').textContent='학급 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
+      start.querySelector('p').textContent=error.message || '학급 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
       const retry=start.querySelector('button');retry.hidden=false;retry.onclick=()=>location.reload();
     }
     if(new URLSearchParams(location.search).get('settings')==='server')await openSettings();

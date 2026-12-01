@@ -153,12 +153,16 @@ function closeSettingsDialog() {
   if (dialog) dialog.hidden = true;
 }
 
+import {useCloudHome} from '../통합/cloud-home.mjs';
+import {acceptTeacherSession, logoutTeacher} from '../통합/teacher-session.mjs';
+
 async function bootstrap() {
-  if(new URLSearchParams(location.search).get('classroom')==='1'){
-    try{await store.initTeacherCloud();}catch(error){const message=document.createElement('p');message.textContent=error.message;const back=document.createElement('a');back.href='index.html';back.textContent='학급 홈으로';document.body.replaceChildren(message,back);return;}
-    const settings=document.querySelector('#cloud-home-link');
-    settings.textContent='Firebase 연결 종료';
-    settings.onclick=async e=>{e.preventDefault();await (await import('./teacher-cloud.js')).logout();location.replace('index.html');};
+  if (useCloudHome()) {
+    await store.initTeacherCloud();
+    acceptTeacherSession();
+    const settings = document.querySelector('#cloud-home-link');
+    settings.textContent = 'Firebase 교사 로그아웃';
+    settings.onclick = event => { event.preventDefault(); logoutTeacher(); };
   }else await store.init();
   setActiveModeProvider(() => currentMode);
   setStudentsNavigator((mode, opts) => switchMode(mode, opts));
