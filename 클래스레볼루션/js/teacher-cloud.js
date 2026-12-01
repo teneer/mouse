@@ -1,4 +1,5 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {app,db} from "../통합/spark-project.mjs";
+import {scoreSummary} from "../통합/score-summary.mjs";
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -6,7 +7,6 @@ import {
   signOut,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
-  getFirestore,
   doc,
   getDocFromServer,
   runTransaction,
@@ -14,17 +14,8 @@ import {
   Bytes,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
-const app = initializeApp(
-  {
-    projectId: "classrevolution-g1a896",
-    appId: "1:281557431553:web:fc3b4a780e303b3bda5700",
-    apiKey: "AIzaSyDJONfRuPzxFYX-CbuJdOE5njNJA66oCyo",
-    authDomain: "classrevolution-g1a896.firebaseapp.com",
-  },
-  "classroom-spark",
-);
 const auth = getAuth(app);
-const db = getFirestore(app, "classroom-runtime");
+
 export const logout = () => signOut(auth);
 function login() {
   return new Promise((resolve, reject) => {
@@ -78,10 +69,12 @@ export async function openTeacherStore() {
   }
   const head = doc(db, "teacherClasses", member.data().room),
     piece = (i) => doc(head, "parts", String(i));
+  let boardKey;
   async function read() {
     return runTransaction(db, async (tx) => {
       const meta = (await tx.get(head)).data();
       if (!meta) return null;
+      boardKey=meta.boardKey;
       const parts = await Promise.all(
         Array.from({ length: meta.count }, (_, i) => tx.get(piece(i))),
       );
@@ -119,11 +112,17 @@ export async function openTeacherStore() {
           bytes: Bytes.fromUint8Array(bytes.subarray(i * size, (i + 1) * size)),
         });
       for (let i = count; i < (old?.count || 0); i++) tx.delete(piece(i));
-      tx.set(head, { count, version: version + 1 });
+      const key=old?.boardKey || crypto.randomUUID();
+      const scores=scoreSummary(state),signature=JSON.stringify(scores);
+      if(!old?.boardKey || old.scoreSignature!==signature)
+        tx.set(doc(db,"boardScores",key),{room:head.id,...scores});
+      tx.set(head, { count, version: version + 1,boardKey:key,scoreSignature:signature });
+      boardKey=key;
       return version + 1;
     });
   }
   return {
+    get boardKey(){return boardKey;},
     read,
     save,
     listen: (receive, error) =>

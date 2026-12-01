@@ -4,6 +4,14 @@ service cloud.firestore {
     function teacher(room) {
       return request.auth != null && get(/databases/$(database)/documents/teacherAccess/$(request.auth.uid)).data.room == room;
     }
+    match /boardScores/{key} {
+      allow get: if key.matches('[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}');
+      allow create, update: if teacher(request.resource.data.room)
+        && getAfter(/databases/$(database)/documents/teacherClasses/$(request.resource.data.room)).data.boardKey == key
+        && request.resource.data.keys().hasOnly(['room','eggs','groups'])
+        && request.resource.data.groups is list && request.resource.data.eggs is number
+        && (resource == null || resource.data.room == request.resource.data.room);
+    }
     match /teacherAccess/{uid} { allow get: if request.auth != null && request.auth.uid == uid; }
     match /teacherClasses/{room} {
       allow get, create, update: if teacher(room);

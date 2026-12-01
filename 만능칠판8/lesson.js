@@ -16,7 +16,17 @@ let last = "",
   lastVideo = "",
   lastAudio = "";
 const audio = new Audio();
-if (token) {
+if(token?.startsWith('score=')){
+  const key=token.slice(6);
+  if(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(key)){
+    const {db}=await import('../클래스레볼루션/통합/spark-project.mjs');
+    const {doc,onSnapshot}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
+    let scores;
+    const render=()=>{if(scores)frame?.contentWindow?.showClassroomScores?.(scores);};
+    frame?.addEventListener('load',render);
+    onSnapshot(doc(db,'boardScores',key),snapshot=>{scores=snapshot.data()||{groups:[],eggs:0};render();},()=>{scores={groups:[],eggs:0};render();});
+  }
+} else if (token) {
   sessionStorage.setItem("board-lesson-access", token);
   history.replaceState(null, "", location.pathname);
 

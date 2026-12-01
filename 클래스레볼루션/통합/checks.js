@@ -1,3 +1,4 @@
+import { scoreSummary } from "./score-summary.mjs";
 import { store, uid, todayIso } from "../js/store.js";
 import { applyStudentScoreBatch } from "../js/score-engine.js";
 export async function roster() {
@@ -11,19 +12,7 @@ export async function roster() {
       number: x.number,
       group: x.groupId || "",
     })),
-    eggs: s.growth.eggs,
-    groups: s.groups.map((g) => {
-      const members = students.filter((x) => x.groupId === g.id),
-        sum = members.reduce((a, x) => a + (Number(x.score) || 0), 0);
-      return {
-        id: g.id,
-        name: g.name,
-        score:
-          (s.wbScoreboard.baseGroupMode === "avg"
-            ? Math.floor(sum / (members.length || 1))
-            : sum) + Number(s.wbScoreboard.specialGroupScores[g.id] || 0),
-      };
-    }),
+    ...scoreSummary(s),
   };
 }
 let active = "",

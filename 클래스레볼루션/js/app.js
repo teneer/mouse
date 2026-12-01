@@ -41,7 +41,15 @@ let previousModeBeforeWhiteboard = currentMode === 'whiteboard' ? 'students' : c
 if (currentMode === 'seats') setStudentsSubView('seats');
 
 function switchMode(mode, options = {}) {
-  if (mode === 'whiteboard') { window.open('../만능칠판8/index.html', '_blank', 'noopener'); return; }
+  if (mode === 'whiteboard') {
+    const url=new URL('../만능칠판8/index.html',location.href);
+    if(store.remote){
+      if(!store.remote.boardKey){showToast({title:'학급 변경을 저장한 뒤 점수판을 여세요.'});return;}
+      url.hash='score='+store.remote.boardKey;
+    }
+    window.open(url.href,'_blank','noopener');
+    return;
+  }
   if (!VIEW_CONTAINERS[mode]) return;
   if (mode === 'whiteboard' && currentMode !== 'whiteboard') {
     previousModeBeforeWhiteboard = currentMode;
