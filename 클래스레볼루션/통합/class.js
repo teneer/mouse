@@ -277,7 +277,7 @@ function recognition(s) {
 function manage(s) {
   return (
     "<section>" +
-    '<h3>Firebase 수업 서버</h3><p><a href="../index.html?settings=server">연결 설정 및 안내</a></p></section><section>' +
+    '<h3>리모컨 접속</h3><button type="button" data-page-qr>이 화면 접속 QR</button></section><section><h3>Firebase 수업 서버</h3><p><a href="../index.html?settings=server">연결 설정 및 안내</a></p></section><section>' +
     btn("roster", "이 브라우저의 기존 학급 명단·점수 가져오기") +
     (token?"<p>학생에게 본인의 링크만 전달하세요.</p>":"<p>이 기기의 수업 리모컨입니다. 학생 기기와 실시간 수업을 하려면 학급 홈에서 수업 서버를 연결하세요.</p>") +
     s.students.filter(x=>data.tokens[x.id])
@@ -704,7 +704,7 @@ async function draw() {
   nav.innerHTML = teacher() ? tabs.map((x) => btn("tab", x, x)).join("") : "";
   for(const button of nav.querySelectorAll("button"))button.setAttribute("aria-current",String(button.dataset.value===tab));
   if (!teacher()) {
-    root.innerHTML = student(s);
+    root.innerHTML = student(s) + '<details class="qr-options"><summary>다른 기기에서 열기</summary><button type="button" data-page-qr>이 화면 접속 QR</button></details>';
     return;
   }
   if (tab === "체크판") {

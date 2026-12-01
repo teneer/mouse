@@ -1,15 +1,20 @@
-button[data-page-qr], .page-qr-dialog button {
-  border: 1px solid #d8d4bd; border-radius: .7rem; background: #fffdf2;
-  color: #514b32; font: inherit; font-weight: 650; padding: .45em .7em; cursor: pointer;
-}
-.cr-login [data-page-qr], .st-login-body [data-page-qr] {display:block; margin:.65rem auto 0;}
+.qr-options {color:#625947;font:600 14px/1.5 "Pretendard","Malgun Gothic",sans-serif;}
+.qr-options summary {cursor:pointer;padding:8px 0;}
+.cr-login .qr-options,.st-login-body .qr-options {border-top:1px solid #e8e4d8;}
+.qr-options button {margin:4px;padding:8px 12px;border:1px solid #dad4c4;border-radius:8px;background:#faf8ef;color:#504735;font:inherit;cursor:pointer;}
+.st-account {align-self:center;}
 dialog.page-qr-dialog {
-  box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(24rem,94vw);
-  max-height:92dvh; overflow:auto; padding:1.2rem; border:1px solid #dbd5c3; border-radius:1rem;
-  background:#fffdf6; color:#38372e; text-align:center; box-shadow:0 .6rem 2rem #302b2926;
+  box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;width:min(370px,calc(100vw - 28px));
+  max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #dedad0;border-radius:20px;
+  background:white;color:#4a4235;font:16px/1.45 "Pretendard","Malgun Gothic",system-ui,sans-serif;
+  box-shadow:0 12px 40px #493e2833;
 }
-.page-qr-dialog::backdrop {background:#24231dcc;}
-.page-qr-dialog h2 {font-size:1.15rem; margin:.4rem;}
-.page-qr-dialog p {font-size:.9rem;}
-.page-qr-dialog canvas {position:static; width:auto; height:auto; max-width:100%; image-rendering:pixelated;}
-.page-qr-dialog a {display:block; overflow-wrap:anywhere; font-size:.85rem; color:#436047; margin:.5rem 0 1rem;}
+.page-qr-dialog::backdrop {background:#433e327a;}
+.page-qr-dialog .cr-brand-band {min-height:68px;}
+.qr-body {padding:20px 22px;text-align:center;}
+.qr-body h2 {margin:0;font-size:22px;letter-spacing:-.04em;color:#4a4235;}
+.qr-body p {margin:5px 0 14px;color:#645e50;font-size:14px;}
+.qr-body canvas {display:block;position:static;width:auto;height:auto;max-width:100%;margin:auto;border:1px solid #e7e3d7;border-radius:12px;image-rendering:pixelated;}
+.qr-body [hidden] {display:none;}
+.qr-body form {margin:16px 0 0;padding:0;}
+.qr-body form button {width:100%;min-height:42px;border:1px solid #e1b91c;border-radius:10px;background:#ffd633;color:#443610;font:inherit;font-weight:750;cursor:pointer;}
