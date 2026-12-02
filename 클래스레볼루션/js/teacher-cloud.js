@@ -18,7 +18,31 @@ import {
 const auth = getAuth(app);
 
 export const logout = () => signOut(auth);
-function login() {
+const emailKey = 'classrevolution.teacher.login-email';
+
+function rememberEmail(email) {
+  try { localStorage.setItem(emailKey, email); } catch {}
+}
+
+function savedEmail() {
+  try { return localStorage.getItem(emailKey) || ''; } catch { return ''; }
+}
+
+function setTeacherQr(element, email) {
+  if (!element || !email) return;
+  const url = new URL(location.href);
+  url.hash = new URLSearchParams({teacher: email}).toString();
+  element.dataset.pageQrUrl = url.href;
+}
+
+function teacherFromLink() {
+  const input = document.createElement('input');
+  input.type = 'email';
+  input.value = new URLSearchParams(location.hash.slice(1)).get('teacher')?.trim() || '';
+  return input.validity.valid ? input.value : '';
+}
+
+function login(preset) {
   return new Promise((resolve, reject) => {
     const dialog = document.createElement("dialog");
     dialog.className="cr-login";
@@ -26,11 +50,23 @@ function login() {
     dialog.innerHTML =
       '<div class="cr-brand-band"><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</div><form><h2>Firebase 교사 로그인</h2><label>이메일 <input type="email" autocomplete="username" required></label><label>비밀번호 <input type="password" autocomplete="current-password" required></label><p role="status"></p><button class="cr-primary">로그인</button><button class="cr-secondary" type="button">비밀번호 설정 메일 받기</button><details class="qr-options"><summary>다른 기기에서 열기</summary><button type="button" data-page-qr>이 화면 접속 QR</button></details></form>';
     document.body.append(dialog);
-    dialog.showModal();
     const [email, password] = dialog.querySelectorAll("input"),
       status = dialog.querySelector("p");
+    email.value = preset || savedEmail();
+    if (!email.validity.valid) email.value = '';
+    if (preset && email.value) {
+      email.readOnly = true;
+      rememberEmail(email.value);
+    }
+    setTeacherQr(dialog, email.value);
+    email.addEventListener('input', () => {
+      delete dialog.dataset.pageQrUrl;
+      if (email.validity.valid) setTeacherQr(dialog, email.value.trim());
+    });
+    dialog.showModal();
+    (email.value ? password : email).focus();
     const unsubscribe = onAuthStateChanged(auth, user => {
-      if (user) {
+      if (user && (!preset || user.email?.toLowerCase() === preset.toLowerCase())) {
         unsubscribe();
         dialog.close();
         dialog.remove();
@@ -68,7 +104,10 @@ function login() {
 }
 export async function openTeacherStore() {
   await auth.authStateReady();
-  if (!auth.currentUser) await login();
+  const preset = teacherFromLink();
+  if (!auth.currentUser || (preset && auth.currentUser.email?.toLowerCase() !== preset.toLowerCase())) {
+    await login(preset);
+  }
   const member = await getDocFromServer(
     doc(db, "teacherAccess", auth.currentUser.uid),
   );
@@ -76,6 +115,8 @@ export async function openTeacherStore() {
     await logout();
     throw Error("등록된 교사 계정으로 로그인하세요.");
   }
+  rememberEmail(auth.currentUser.email);
+  setTeacherQr(document.getElementById('settings-dialog'), auth.currentUser.email);
   const head = doc(db, "teacherClasses", member.data().room),
     piece = (i) => doc(head, "parts", String(i));
   let boardKey;
