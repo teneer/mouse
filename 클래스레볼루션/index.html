@@ -28,7 +28,7 @@
       "./js/score-engine.js": "./js/score-engine.js?v=20261126u",
       "./js/store.js": "./js/store.js?v=20261126u",
       "./js/worksheet-renderer.js": "./js/worksheet-renderer.js?v=20261126u",
-      "./js/views/assignments.js": "./js/views/assignments.js?v=firebase-admin-1",
+      "./js/views/assignments.js": "./js/views/assignments.js?v=board-transfer-1",
       "./js/views/bulk-score.js": "./js/views/bulk-score.js?v=20261126u",
       "./js/views/checklist.js": "./js/views/checklist.js?v=20261126u",
       "./js/views/cyber.js": "./js/views/cyber.js?v=20261126u",
@@ -39,7 +39,7 @@
     }
   }
   </script>
-<link rel="stylesheet" href="styles/entry.css?v=entry-1"><link rel="stylesheet" href="styles/page-qr.css?v=menu2"><script type="module" src="js/page-qr.js?v=menu2" data-qr-label="교사 메인"></script></head>
+<link rel="stylesheet" href="styles/entry.css?v=home-settings-2"><link rel="stylesheet" href="styles/page-qr.css?v=menu2"><script type="module" src="js/page-qr.js?v=menu2" data-qr-label="교사 메인"></script></head>
 <body>
   <div id="home-start" role="status" aria-live="polite"><span class="cr-sprout" aria-hidden="true"></span><p>학급을 여는 중입니다…</p><button type="button" hidden>다시 열기</button></div>
   <div class="stage-viewport" id="stage-viewport" inert>
@@ -50,9 +50,9 @@
           <aside class="side-rail" aria-label="수업 도구 메뉴">
             <div class="rail-group">
               <span class="rail-caption">화면보기</span>
-              <button class="rail-btn rail-btn-students" type="button" data-mode="students" title="학생화면 (목록보기)">
+              <button class="rail-btn rail-btn-students" type="button" data-mode="students" title="학생 목록과 개인 점수">
                 <span class="award-circle"><i class="sp-icon sp-sprout-white" aria-hidden="true"></i></span>
-                <span class="rail-label">학생화면</span>
+                <span class="rail-label">학생목록</span>
               </button>
               <button class="rail-btn" type="button" data-mode="seats" title="자리보기 화면">
                 <i class="sp-icon sp-grid" aria-hidden="true"></i>
@@ -66,8 +66,7 @@
 
             <div class="rail-group">
               <span class="rail-caption">수업도구</span>
-              <button class="rail-btn has-new" type="button" data-mode="picker" title="랜덤 뽑기 · 섞기 · 그룹 뽑기 · 룰렛 · 사다리">
-                <span class="new-badge">NEW</span>
+              <button class="rail-btn" type="button" data-mode="picker" title="랜덤 뽑기 · 섞기 · 그룹 뽑기 · 룰렛 · 사다리">
                 <i class="sp-icon sp-clover" aria-hidden="true"></i>
                 <span class="rail-label">뽑기</span>
               </button>
@@ -130,12 +129,15 @@
         <form class="dialog-card" id="settings-form">
           <div class="dialog-header">
             <h2 id="settings-dialog-title">학급 및 앱 설정</h2>
-            <button type="button" class="dialog-close" data-close-dialog>&times;</button>
+            <button type="button" class="dialog-close" data-close-dialog aria-label="설정 닫기">&times;</button>
           </div>
           <div class="dialog-body">
-            <div class="class-settings-links"><button type="button" data-page-qr>이 화면 접속 QR</button>            <button type="button" id="server-settings-open">수업 서버 설정</button><button type="button" id="teacher-logout">교사 로그아웃</button>
-            <a id="cloud-home-link" href="?classroom=1">Firebase 교사 학급 열기</a>
-</div>
+            <div class="class-settings-links">
+              <button type="button" data-page-qr>이 화면 접속 QR</button>
+              <button type="button" id="server-settings-open">수업 서버 설정</button>
+              <a id="cloud-home-link" href="?classroom=1">Firebase 교사 학급 열기</a>
+              <button type="button" id="teacher-logout">교사 로그아웃</button>
+            </div>
             <label class="field-label">
               <span>학급 이름</span>
               <input type="text" name="className" maxlength="40" required placeholder="예: 송송반 5기">
@@ -163,13 +165,16 @@
                 <button type="button" class="btn-yellow" id="btn-settings-open-roster">👥 학생 편집 · 명단 · 계정 관리</button>
                 <button type="button" class="btn-outline" id="btn-settings-open-cards" style="border-color:#f59e0b;background:#fffbeb;color:#92400e;font-weight:800;">🔖 으쓱·머쓱 카드 및 세트 등록</button>
               </div>
-              <p class="settings-hint">데이터는 현재 브라우저의 IndexedDB에 자동 저장되며, 같은 브라우저의 다른 탭과 실시간으로 동기화됩니다.</p>
+              <p class="settings-hint" id="class-storage-hint">이 기기의 브라우저에 학급 자료를 저장합니다.</p>
+              <details class="settings-backups">
+                <summary>학급 데이터 백업·복원</summary>
               <div class="settings-btn-row">
                 <button type="button" class="btn-outline" id="btn-settings-backup">JSON 전체 백업</button>
                 <button type="button" class="btn-outline" id="btn-settings-restore">JSON 백업 복원</button>
                 <button type="button" class="btn-danger-outline" id="btn-reset-demo">기본 샘플 데이터로 초기화</button>
                 <input type="file" id="restore-file-input" accept="application/json,.json" hidden>
               </div>
+              </details>
             </div>
           </div>
           <div class="dialog-footer">
@@ -417,7 +422,7 @@
     document.getElementById('server-settings-close').onclick=()=>settings.close();
     const start=document.getElementById('home-start');
     try {
-      const {ready}=await import('./js/app.js?v=cloud-default-1');
+      const {ready}=await import('./js/app.js?v=cloud-default-2');
       await ready;
       document.getElementById('stage-viewport')?.removeAttribute('inert');
       start.hidden=true;

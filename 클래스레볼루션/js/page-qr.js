@@ -3,6 +3,7 @@ import { drawDeviceQR } from '../../만능칠판8/js/device-qr.js';
 document.addEventListener('click', event => {
   const trigger = event.target.closest('[data-page-qr]');
   if (!trigger) return;
+  const url = trigger.closest('[data-page-qr-url]')?.dataset.pageQrUrl || location.href;
   const dialog = document.createElement('dialog');
   dialog.className = 'page-qr-dialog';
   dialog.setAttribute('aria-labelledby', 'page-qr-title');
@@ -17,11 +18,11 @@ document.addEventListener('click', event => {
     </div>`;
   dialog.querySelector('h2').textContent = document.querySelector('script[data-qr-label]').dataset.qrLabel + ' 접속 QR';
   try {
-    drawDeviceQR(dialog.querySelector('canvas'), location.href);
+    drawDeviceQR(dialog.querySelector('canvas'), url);
   } catch {
     dialog.querySelector('canvas').hidden = true;
     const address = dialog.querySelector('input');
-    address.value = location.href;
+    address.value = url;
     address.hidden = false;
     dialog.querySelector('p').textContent = '아래 주소를 복사해 다른 기기에서 여세요.';
   }

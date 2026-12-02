@@ -85,7 +85,10 @@ function switchMode(mode, options = {}) {
 
   // 좌측 사이드바 활성 상태
   document.querySelectorAll('.rail-btn[data-mode]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.mode === mode);
+    const active = btn.dataset.mode === mode;
+    btn.classList.toggle('is-active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
 
   // 상단 탭 활성 상태
@@ -154,15 +157,14 @@ function closeSettingsDialog() {
 }
 
 import {useCloudHome} from '../통합/cloud-home.mjs';
-import {acceptTeacherSession, logoutTeacher} from '../통합/teacher-session.mjs';
+import {acceptTeacherSession} from '../통합/teacher-session.mjs';
 
 async function bootstrap() {
   if (useCloudHome()) {
     await store.initTeacherCloud();
     acceptTeacherSession();
-    const settings = document.querySelector('#cloud-home-link');
-    settings.textContent = 'Firebase 교사 로그아웃';
-    settings.onclick = event => { event.preventDefault(); logoutTeacher(); };
+    document.getElementById('cloud-home-link').hidden = true;
+    document.getElementById('class-storage-hint').textContent = '학급 자료를 Firebase에 저장하고 같은 교사 계정의 다른 기기와 동기화합니다.';
   }else await store.init();
   setActiveModeProvider(() => currentMode);
   setStudentsNavigator((mode, opts) => switchMode(mode, opts));

@@ -64,3 +64,7 @@
 #server-settings a,.class-settings-links a {color:#64532c;text-underline-offset:3px;overflow-wrap:anywhere;}
 .class-settings-links {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;}
 .class-settings-links :is(button,a) {padding:8px 11px;border:1px solid #dedad0;border-radius:8px;background:#faf8ef;color:#514833;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;}
+
+.settings-backups summary {cursor:pointer;padding:8px 0;font-weight:700;}
+.settings-backups .settings-btn-row {margin-top:6px;}
+.class-settings-links [hidden] {display:none;}

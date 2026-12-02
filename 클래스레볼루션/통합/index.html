@@ -1,19 +1,24 @@
 <!doctype html>
 <html lang="ko">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>수업·학급 운영</title>
-    <link rel="stylesheet" href="class.css" />
-  <link rel="stylesheet" href="../styles/entry.css?v=entry-1"><link rel="stylesheet" href="../styles/page-qr.css?v=menu2"><script type="module" src="../js/page-qr.js?v=menu2" data-qr-label="수업 화면"></script></head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#f4f2e8">
+    <title>수업·학급 운영 | 클래스레볼루션</title>
+    <link rel="stylesheet" href="class.css?v=handheld-1">
+    <link rel="stylesheet" href="../styles/entry.css?v=entry-1">
+    <link rel="stylesheet" href="../styles/page-qr.css?v=menu2">
+    <script type="module" src="../js/page-qr.js?v=menu2" data-qr-label="수업 화면"></script>
+  </head>
   <body>
-    <header>
-      <strong>클래스 레볼루션</strong><span id="who"></span
-      ><a href="../index.html">학급 홈</a>
+    <header class="remote-header">
+      <strong><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</strong>
+      <span id="who"></span>
+      <a href="../index.html">학급 홈</a>
     </header>
-    <nav id="nav"></nav>
+    <nav id="nav" aria-label="학급 운영 메뉴"></nav>
     <main id="app"></main>
     <p id="status" role="status"></p>
-    <script type="module" src="class.js?v=firebase-admin-1"></script>
+    <script type="module" src="class.js?v=handheld-1"></script>
   </body>
 </html>

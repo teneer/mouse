@@ -61,12 +61,12 @@ const select = (key, title, rows, val = "") =>
   '">' +
   opts(rows, val) +
   "</select></label>";
-const btn = (op, text, value = "") =>
+const btn = (op, text, value = "", disabled = false) =>
   '<button data-op="' +
   op +
   '" data-value="' +
   esc(value) +
-  '">' +
+  (disabled ? '" disabled>' : '">') +
   esc(text) +
   "</button>";
 const val = (k) => document.getElementById(k)?.value || "";
@@ -102,8 +102,9 @@ function score(s) {
   return (
     "<h2>학급점수 · 황금알 " +
     esc(s.eggs) +
-    '</h2><div class="grid">' +
-    s.groups
+    '</h2>' +
+    (!s.groups.length ? '<p class="empty-action">표시할 모둠점수가 없습니다. ' + btn("tab", "명단·점수 관리", "관리") + "</p>" : "") +
+    '<div class="grid">' + s.groups
       .map(
         (g) =>
           "<article>" + esc(g.name) + " <b>" + esc(g.score) + "</b></article>",
@@ -149,21 +150,21 @@ function presenter(s) {
         );
       })
       .join("") +
-    btn("random", "발표자 추첨") +
+    btn("random", "발표자 추첨", "", !s.students.length) +
     "</div><b>" +
     esc(selected ? name(selected) : "발표자를 선택하세요") +
     "</b>" +
     input("prompt", "발문", "text", "발표 평가") +
     input("seconds", "제한 시간(초)", "number", 60) +
     '<div class="controls"><div>' +
-    ["상", "중", "하"].map((x) => btn("oral", x, x)).join("") +
+    ["상", "중", "하"].map((x) => btn("oral", x, x, !selected)).join("") +
     "</div><div>" +
-    ["O", "X", "인정?"].map((x) => btn("presentation", x, x)).join("") +
+    ["O", "X", "인정?"].map((x) => btn("presentation", x, x, !selected || !!s.active)).join("") +
     "</div></div></section>"
   );
 }
 const asset = (field, title) =>
-  decodeAccess(token)
+  !token ? "" : decodeAccess(token)
     ? btn("library", title + " · PC 폴더", field)
     : "<label>" +
       title +
@@ -171,24 +172,39 @@ const asset = (field, title) =>
       field +
       '"></label>';
 function lesson(s) {
+  const currentScene = s.scenes[s.scene];
+  const sceneCount = s.scenes.length;
+  const stateLabel = currentScene ? (s.paused ? "일시 정지" : "수업 중") : "수업 대기";
+  const nextIndex = currentScene ? s.scene + 1 : 0;
+  const hasVideo = !!currentScene?.media && ["youtube", "video"].includes(currentScene.mediaType);
+  const boardUrl = "../../만능칠판8/index.html#" + data.board;
   return (
+    `<div class="lesson-heading">
+      <h1>수업 리모컨</h1>
+      <a class="board-link" href="${esc(boardUrl)}" target="_blank" rel="noopener">만능칠판8 열기 <span aria-hidden="true">↗</span></a>
+    </div>` +
     session(s) +
-    "<h2>수업 리모컨</h2>" +
-    link("../../만능칠판8/index.html#" + data.board, "만능칠판8 열기") +
-    "<section>" +
-    s.scenes
-      .map((x, i) =>
-        btn(
-          "navigate",
-          (i === s.scene ? "▶ " : "") + (x.optional ? "[선택] " : "") + x.title,
-          i,
-        ),
-      )
-      .join("") +
-    btn("pause", s.paused ? "수업 재개" : "교사 개입") +
-    btn("curtain", s.curtain ? "학생 화면 열기" : "학생 깜깜이") +
-    btn("endRun", "수업 종료") +
-    "</section><details><summary>장면 만들기</summary>" +
+    `<section class="scene-console" aria-label="수업 장면">
+      ${!currentScene?.character && !(currentScene && s.cue?.scene === currentScene.id && s.cue.pose) ? '<span class="teacher-portrait"><img src="../../만능칠판8/assets/default-teacher.webp" alt="온라인교생쌤 기본 캐릭터"></span>' : ''}
+      <div class="scene-context"><span class="scene-state">${stateLabel}</span><span>${currentScene ? (s.scene + 1) + " / " + sceneCount + " 장면" : "등록된 장면 " + sceneCount + "개"}</span></div>
+      <h2>${esc(currentScene?.title || (sceneCount ? "시작할 장면을 선택하세요" : "등록된 장면이 없습니다"))}</h2>
+      ${!sceneCount ? '<p>아래 ‘장면 만들기’에서 첫 장면을 추가하세요.</p>' : ''}
+      ${sceneCount ? `<div class="scene-stepper">
+        <button type="button" data-op="navigate" data-value="${s.scene - 1}" ${s.scene < 1 || s.active ? "disabled" : ""}><span aria-hidden="true">‹</span> 이전 장면</button>
+        <button type="button" data-op="navigate" data-value="${nextIndex}" ${nextIndex >= sceneCount || s.active ? "disabled" : ""}>${currentScene ? "다음 장면" : "첫 장면 시작"} <span aria-hidden="true">›</span></button>
+      </div>
+      <details data-panel="scene-list" class="scene-list"><summary>장면 목록</summary><div class="scene-choices">${s.scenes.map((scene, i) =>
+        `<button type="button" data-op="navigate" data-value="${i}" aria-current="${i === s.scene ? "step" : "false"}" ${s.active ? "disabled" : ""}><span>${i + 1}</span>${scene.optional ? "[선택] " : ""}${esc(scene.title)}</button>`
+      ).join("")}</div></details>` : ""}
+    </section>
+    <section class="run-controls" aria-label="수업 제어">
+      <button type="button" data-op="pause" aria-pressed="${s.paused}">${s.paused ? "수업 재개" : "교사 개입"}</button>
+      <button type="button" data-op="curtain" aria-pressed="${s.curtain}">${s.curtain ? "학생 화면 열기" : "학생 깜깜이"}</button>
+      <button type="button" data-op="endRun" ${!s.run || s.active ? "disabled" : ""}>수업 종료</button>
+    </section>
+    ` + studentQuestions(s) +
+    btn("tab", "발표·동료평가 열기", "인정?") +
+    `<details class="lesson-tools" data-panel="scene-edit"><summary>장면 만들기</summary><div class="scene-form">` +
     input("title", "장면 제목") +
     input("text", "자료·대사") +
     input("media", "학습자료 URL") +
@@ -200,7 +216,7 @@ function lesson(s) {
     ) +
     input("startSec", "영상 시작 초", "number", 0) +
     input("endSec", "영상 종료 초 (0은 끝까지)", "number", 0) +
-    input("character", "캐릭터 이미지 URL") +
+    input("character", "캐릭터 이미지 URL (비워 두면 기본 교생쌤)") +
     asset("character", "캐릭터 선택") +
     input("audio", "대사 음성 URL") +
     asset("audio", "음성 파일 선택") +
@@ -209,50 +225,53 @@ function lesson(s) {
     input("size", "크기 (%)", "number", 22) +
     '<label><input id="optional" type="checkbox">선택 장면</label>' +
     btn("scene", "장면 저장") +
-    btn("position", "현재 캐릭터 위치·크기 적용") +
-    "</details>" +
-    "<details><summary>수업 제작 · 패키지</summary><p>외부 제작용 프롬프트</p><blockquote>학년·교과·목표·수업 시간을 기준으로 장면 목록을 JSON으로 작성해 주세요. 각 장면에는 title, text, optional, media, mediaType, character, audio, cast를 넣으세요. cast에는 인물마다 name, role, line, poses(포즈 이미지 주소 배열), audio를 넣으세요. 기존 공통 음성과 새로 제작할 음성을 구분하고 교사가 검토할 발문·분기 조건을 제안하세요.</blockquote>" +
+    btn("position", "현재 캐릭터 위치·크기 적용", "", !currentScene) +
+    "</div></details>" +
+    '<details class="lesson-tools" data-panel="package"><summary>수업 제작 · 패키지</summary><p>외부 제작용 프롬프트</p><blockquote>학년·교과·목표·수업 시간을 기준으로 장면 목록을 JSON으로 작성해 주세요. 각 장면에는 title, text, optional, media, mediaType, character, audio, cast를 넣으세요. cast에는 인물마다 name, role, line, poses(포즈 이미지 주소 배열), audio를 넣으세요. 기존 공통 음성과 새로 제작할 음성을 구분하고 교사가 검토할 발문·분기 조건을 제안하세요.</blockquote>' +
     btn("planExport", "장면 JSON 내보내기") +
     (decodeAccess(token)
       ? btn("library", "PC 폴더에서 장면 패키지 불러오기", "pack")
       : '<label>장면 패키지 가져오기<input type="file" id="planFile" accept=".json"></label>') +
-    "</details><section>" +
+    '</details><details class="lesson-tools" data-panel="media"><summary>캐릭터 · 영상 제어</summary><div class="media-controls">' +
     (s.scenes[s.scene]?.cast || [])
       .map((c, i) => btn("cue", c.name + " 호출", i))
       .join("") +
-    btn("video", "영상 재생", "play") +
-    btn("video", "영상 정지", "pause") +
+    btn("video", "영상 재생", "play", !hasVideo) +
+    btn("video", "영상 정지", "pause", !hasVideo) +
     input("videoTime", "이동할 초", "number", 0) +
-    btn("video", "구간 이동", "seek") +
-    "</section>" +
-    presenter(s) +
-    "<section><h3>태블릿 발문</h3>" +
+    btn("video", "구간 이동", "seek", !hasVideo) +
+    "</div></details>"
+  );
+}
+function studentQuestions(s) {
+  return (
+    '<details class="lesson-tools" data-panel="question"><summary>태블릿 발문</summary><div class="scene-form">' +
     input("question", "질문") +
     input("choices", "객관식 선택지 (|로 구분)") +
     input("correct", "정답") +
-    btn("choice", "객관식 시작") +
-    btn("text", "서술형 시작") +
-    input("practiceUrl", "웹 실습 URL") +
+    btn("choice", "객관식 시작", "", !!s.active) +
+    btn("text", "서술형 시작", "", !!s.active) +
     (decodeAccess(token)
-      ? btn("practice", "실습 · 결과 이미지 제출") +
-        btn("attachment", "파일 과제 열기")
+      ? input("practiceUrl", "웹 실습 URL") + btn("practice", "실습 · 결과 이미지 제출", "", !!s.active) +
+        btn("attachment", "파일 과제 열기", "", !!s.active)
       : "") +
-    "</section>"
+    "</div></details>"
   );
 }
 function recognition(s) {
   return (
-    session(s) +
+    "<h2>발표·동료평가</h2>" + session(s) +
+    (!s.students.length ? '<p class="empty-action">연결된 학생이 없습니다. ' + btn("tab", "명단 관리", "관리") + "</p>" : "") +
     presenter(s) +
-    "<section>" +
+    "<section><h3>학급 평가</h3>" +
     btn(
       "selfAllowed",
       s.selfVote ? "학생 자기 호출 끄기" : "학생 자기 호출 허용",
     ) +
     input("budget", "학생별 스티커 수", "number", 3) +
-    btn("sticker", "모둠 배분 시작") +
-    btn("role", "선택한 학생 역할 평가") +
-    btn("praise", "종례 칭찬 화면 열기") +
+    btn("sticker", "모둠 배분 시작", "", !!s.active) +
+    btn("role", "선택한 학생 역할 평가", "", !!s.active || !s.roles[selected]) +
+    btn("praise", "종례 칭찬 화면 열기", "", !!s.active) +
     "</section>" +
     s.praise
       .map(
@@ -276,9 +295,9 @@ function recognition(s) {
 }
 function manage(s) {
   return (
-    "<section>" +
+    "<h2>수업 관리</h2><section>" +
     '<h3>리모컨 접속</h3><button type="button" data-page-qr>이 화면 접속 QR</button></section><section><h3>Firebase 수업 서버</h3><p><a href="../index.html?settings=server">연결 설정 및 안내</a></p></section><section>' +
-    btn("roster", "이 브라우저의 기존 학급 명단·점수 가져오기") +
+    btn("roster", "이 브라우저의 기존 학급 명단·점수 가져오기", "", !!s.active) +
     (token?"<p>학생에게 본인의 링크만 전달하세요.</p>":"<p>이 기기의 수업 리모컨입니다. 학생 기기와 실시간 수업을 하려면 학급 홈에서 수업 서버를 연결하세요.</p>") +
     s.students.filter(x=>data.tokens[x.id])
       .map(
@@ -473,7 +492,7 @@ function download(name, body, type) {
 }
 function records(s) {
   return (
-    select("filterStudent", "CSV 대상", [
+    "<h2>학습 기록</h2>" + select("filterStudent", "CSV 대상", [
       { id: "", name: "학급 전체" },
       ...s.students,
     ]) +
@@ -576,7 +595,7 @@ function records(s) {
 }
 function growth(s) {
   return (
-    "<section>" +
+    "<h2>성장 보상</h2><section><h3>보상 지급</h3>" +
     select("recipient", "학생", s.students) +
     select(
       "type",
@@ -589,8 +608,9 @@ function growth(s) {
       "희귀도",
       ["노말", "레어", "유니크", "레전더리"].map((id) => ({ id, name: id })),
     ) +
-    btn("award", "교사 지급") +
-    "</section>" +
+    btn("award", "교사 지급", "", !s.students.length) +
+    "</section><h3>지급 내역</h3>" +
+    (!s.awards.length ? "<p>지급한 보상이 없습니다.</p>" : "") +
     s.awards
       .map(
         (x) =>
@@ -701,7 +721,11 @@ async function draw() {
   document.querySelector("#who").textContent = teacher()
     ? "교사 리모컨"
     : name(actor);
-  nav.innerHTML = teacher() ? tabs.map((x) => btn("tab", x, x)).join("") : "";
+  if (teacher() && !nav.childElementCount) {
+    nav.innerHTML = tabs.map((x) => btn("tab", x, x)).join("");
+  } else if (!teacher()) {
+    nav.replaceChildren();
+  }
   for(const button of nav.querySelectorAll("button"))button.setAttribute("aria-current",String(button.dataset.value===tab));
   if (!teacher()) {
     root.innerHTML = student(s) + '<details class="qr-options"><summary>다른 기기에서 열기</summary><button type="button" data-page-qr>이 화면 접속 QR</button></details>';
@@ -711,6 +735,7 @@ async function draw() {
     await checks(root, esc, s.ledger);
     return;
   }
+  const openPanels = [...root.querySelectorAll("details[data-panel][open]")].map(panel => panel.dataset.panel);
   root.innerHTML = (
     {
       수업: lesson,
@@ -721,6 +746,9 @@ async function draw() {
       관리: manage,
     }[tab] || lesson
   )(s);
+  for (const panel of root.querySelectorAll("details[data-panel]")) {
+    panel.open = openPanels.includes(panel.dataset.panel);
+  }
 }
 async function refresh(force = false) {
   const next = await api("state");

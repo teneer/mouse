@@ -17,7 +17,7 @@ import {
   renderCroppedRegion,
 } from '../worksheet-renderer.js';
 import { importTemplateFiles } from '../doc-importer.js';
-import { sendImagesToWhiteboard } from './whiteboard.js';
+import { transferToBoard } from '../board-transfer.mjs';
 import {
   GOOGLE_APPS_SCRIPT_TEMPLATE,
   parseFirebaseConfig,
@@ -851,6 +851,17 @@ function openChecklistLinkModal(asg, students, subMap, onUpdated) {
   };
 }
 
+async function sendAssignmentImages(prepare) {
+  try {
+    const count = await transferToBoard(prepare, store.remote?.boardKey);
+    if (count) showToast({title: `만능칠판8에 이미지 ${count}개를 추가했습니다.`, tone: 'plus'});
+    return count;
+  } catch (error) {
+    showToast({title: error.message, tone: 'minus'});
+    return 0;
+  }
+}
+
 /** 선택한 학생들의 과제 결과(합성 워크시트 또는 첨부 이미지)를 만능칠판 전송용 이미지 배열로 변환 */
 async function buildStudentWhiteboardItems(asg, targetStudents, subMap, pageIdx = 0) {
   const items = [];
@@ -865,11 +876,12 @@ async function buildStudentWhiteboardItems(asg, targetStudents, subMap, pageIdx 
         dataUrl: off.toDataURL('image/png'),
       });
     } else if (Array.isArray(sub.files) && sub.files.length > 0) {
-      const imgFiles = sub.files.filter((f) => f.mimeType?.startsWith('image/') && (f.viewUrl || f.thumbnailUrl));
+      const imgFiles = sub.files.filter((f) => f.mimeType?.startsWith('image/') && (f.downloadUrl || f.viewUrl || f.thumbnailUrl));
       for (const f of imgFiles) {
         items.push({
           name: `${st.number}번_${st.name}_${f.name}`,
-          dataUrl: f.viewUrl || f.thumbnailUrl,
+          dataUrl: f.downloadUrl || f.viewUrl,
+          thumbnailUrl: f.thumbnailUrl,
         });
       }
     }
@@ -1068,13 +1080,10 @@ function renderStudentOverviewTab(bodyEl, asg, students, subMap, rerender) {
       const targets = students.filter((s) => wbSendSelectedIds.has(s.id) && subMap[s.id]);
       if (targets.length === 0) return;
       showToast({ title: `${targets.length}명 과제를 만능칠판으로 불러오는 중...` });
-      const imgs = await buildStudentWhiteboardItems(asg, targets, subMap, viewerPageIndex);
-      if (imgs.length === 0) {
-        showToast({ title: '만능칠판으로 보낼 이미지/워크시트가 없습니다.', tone: 'minus' });
-        return;
+      if (await sendAssignmentImages(() => buildStudentWhiteboardItems(asg, targets, subMap, viewerPageIndex))) {
+        wbSendSelectedIds.clear();
+        renderStudentOverviewTab(bodyEl, asg, students, subMap, rerender);
       }
-      sendImagesToWhiteboard(imgs);
-      wbSendSelectedIds.clear();
     };
   }
 
@@ -1129,12 +1138,7 @@ function renderStudentOverviewTab(bodyEl, asg, students, subMap, rerender) {
     const sendOneWb = bodyEl.querySelector('#btn-send-one-wb');
     if (sendOneWb) {
       sendOneWb.onclick = async () => {
-        const imgs = await buildStudentWhiteboardItems(asg, [curStudent], subMap, viewerPageIndex);
-        if (imgs.length === 0) {
-          showToast({ title: '만능칠판으로 보낼 이미지가 없습니다.', tone: 'minus' });
-          return;
-        }
-        sendImagesToWhiteboard(imgs);
+        await sendAssignmentImages(() => buildStudentWhiteboardItems(asg, [curStudent], subMap, viewerPageIndex));
       };
     }
 
@@ -1440,12 +1444,12 @@ function openFullSheetModal(asg, student, sub, activeItem, onUpdated) {
     if (prevB) prevB.onclick = () => { curPage = Math.max(0, curPage - 1); renderInner(); };
     if (nextB) nextB.onclick = () => { curPage = Math.min(pages.length - 1, curPage + 1); renderInner(); };
 
-    backdrop.querySelector('#fs-send-wb').onclick = () => {
-      sendImagesToWhiteboard([{
+    backdrop.querySelector('#fs-send-wb').onclick = async () => {
+      const count = await sendAssignmentImages(() => [{
         name: `${student.number}번_${student.name}_${asg.title}_${curPage + 1}쪽.png`,
         dataUrl: cvs.toDataURL('image/png'),
       }]);
-      close();
+      if (count) close();
     };
   };
 
@@ -1667,18 +1671,20 @@ function renderByQuestionGradingTab(bodyEl, asg, students, subMap, rerender) {
         showToast({ title: '만능칠판으로 보낼 학생 답안을 먼저 선택해 주세요.', tone: 'minus' });
         return;
       }
-      const imgs = [];
-      for (const sid of ids) {
-        const st = students.find((x) => x.id === sid);
-        const cvs = bodyEl.querySelector(`[data-crop-st="${sid}"]`);
-        if (st && cvs && cvs.width > 0) {
-          imgs.push({
-            name: `${st.number}번_${st.name}_${activeItem.label}.png`,
-            dataUrl: cvs.toDataURL('image/png'),
-          });
+      sendAssignmentImages(() => {
+        const imgs = [];
+        for (const sid of ids) {
+          const st = students.find((x) => x.id === sid);
+          const cvs = bodyEl.querySelector(`[data-crop-st="${sid}"]`);
+          if (st && cvs && cvs.width > 0) {
+            imgs.push({
+              name: `${st.number}번_${st.name}_${activeItem.label}.png`,
+              dataUrl: cvs.toDataURL('image/png'),
+            });
+          }
         }
-      }
-      if (imgs.length > 0) sendImagesToWhiteboard(imgs);
+        return imgs;
+      });
     };
   }
 

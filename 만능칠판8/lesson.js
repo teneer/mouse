@@ -1,6 +1,14 @@
 import { serviceUrl } from "../클래스레볼루션/통합/runtime-url.mjs";
-const token =
-  location.hash.slice(1) || sessionStorage.getItem("board-lesson-access");
+const accessKey = "board-lesson-access";
+const fragment = location.hash.slice(1);
+const candidate = fragment || sessionStorage.getItem(accessKey) || "";
+const lessonLink = candidate === "device-lesson" || /^[a-f0-9]{48}$/.test(candidate) || candidate.startsWith("FB1.");
+const token = lessonLink || candidate.startsWith("score=") ? candidate : "";
+// 기기 연결 키와 초대 링크는 칠판의 기기 연결 화면이 직접 읽는다.
+if (fragment && !lessonLink || !fragment && candidate && !token) {
+  sessionStorage.removeItem(accessKey);
+}
+const defaultTeacher = new URL("./assets/default-teacher.webp", import.meta.url).href;
 const frame = document.querySelector("#scoreFrame");
 const layer = document.createElement("section");
 layer.id = "lesson-layer";
@@ -27,8 +35,8 @@ if(token?.startsWith('score=')){
     onSnapshot(doc(db,'boardScores',key),snapshot=>{scores=snapshot.data()||{groups:[],eggs:0};render();},()=>{scores={groups:[],eggs:0};render();});
   }
 } else if (token) {
-  sessionStorage.setItem("board-lesson-access", token);
-  history.replaceState(null, "", location.pathname);
+  sessionStorage.setItem(accessKey, token);
+  if (fragment) history.replaceState(history.state, "", location.pathname + location.search);
 
   const sync = async () => {
     try {
@@ -74,7 +82,7 @@ if(token?.startsWith('score=')){
           ["img.material", scene.mediaType === "image" ? scene.media : ""],
           ["video.material", scene.mediaType === "video" ? scene.media : ""],
           ["iframe.material", scene.mediaType === "pdf" ? scene.media : ""],
-          [".character", cue?.pose || scene.character],
+          [".character", cue?.pose || scene.character || defaultTeacher],
         ]) {
           const img = layer.querySelector(css);
           img.hidden = !url;
@@ -157,6 +165,7 @@ if(token?.startsWith('score=')){
         }
         if (s.paused) audio.pause();
         const char = layer.querySelector(".character");
+        char.alt = cue?.name || (scene.character ? "수업 캐릭터" : "온라인교생쌤");
         char.style.left = scene.x + "%";
         char.style.top = scene.y + "%";
         char.style.width = scene.size + "%";

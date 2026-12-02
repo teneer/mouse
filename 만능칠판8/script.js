@@ -1,3 +1,4 @@
+import {receiveAssignmentImages} from '../클래스레볼루션/js/board-transfer.mjs';
 import {wireBoardTouch} from './js/board-touch.js?v=board-touch-1';
 import {wireTooltips} from './js/tooltips.js?v=help-1';
 import {answerCoverAt,coverName,installAnswerCoverDrawing,keepCoversAboveAnchors,wireAnswerCover,wireCoverAnchors} from './js/lesson-tools.js?v=board-touch-1';
@@ -1475,7 +1476,15 @@ function wireUI() {
   const bar=$('toolbar');
   bar.addEventListener('scroll',()=>{
     updateToolbarArrows();
-    if(openedPopup)closePopups();
+    if (!openedPopup) return;
+    const trigger = bar.querySelector('[aria-expanded="true"]');
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect(), viewport = bar.getBoundingClientRect();
+    if (rect.right <= viewport.left || rect.left >= viewport.right) closePopups();
+    else {
+      positionToolbarPopup();
+      tabViews?.position();
+    }
   });
   for (const [id,direction] of [['toolbarScrollPrev',-1],['toolbarScrollNext',1]]) {
     $(id).onclick=()=>bar.scrollBy({left:direction*bar.clientWidth*.75,behavior:'instant'});
@@ -1874,6 +1883,15 @@ async function boot() {
   busy=false;syncSharedUI();updateHistory();updateFeedbackPosition();
   tabViews=wireViewTabs({sync,cloud,currentView,pages:()=>pages,togglePopup,closePopups,publish:publishView,readState:viewState,fail});
   restoreLocalView();
+  receiveAssignmentImages(async files => {
+    if (!allowed()) throw Error('현재 칠판 작업을 마친 뒤 다시 보내세요.');
+    let failure;
+    await run(async () => {
+      try {await importFiles(files);}
+      catch (error) {failure = error; throw error;}
+    }, '과제 이미지를 가져오는 중입니다.');
+    if (failure) throw failure;
+  });
   const reconnect=cloud.resume();
   reconnect.catch(fail).finally(()=>scoreSync.ready().catch(fail));
   if (navigator.onLine === false) cloud.setOffline();

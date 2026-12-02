@@ -6,6 +6,7 @@ import { playSound } from './audio.js';
 import { gradeQuizSubmission } from './quiz-csv.js';
 import { mountWorksheetEditor, renderWorksheetComposite } from './worksheet-renderer.js';
 import {
+  buildStudentConnectUrl,
   parseStudentConnectHash,
   connectStudentCloud,
   uploadFileToDrive,
@@ -52,6 +53,7 @@ let assignmentOriginView = 'todo'; // 과제 닫기 시 복귀할 화면
 let activeWorksheetCtrl = null;
 let draftFiles = [];
 let draftQuizAnswers = {};
+let workDraft = {};
 let loginError = '';
 
 // 사이버지식정보방 활성 세션 상태
@@ -315,6 +317,7 @@ function buildStudentDashboardModel(me) {
 
 function openAssignment(me, asgId, originView = activeView) {
   activeAssignmentId = asgId;
+  workDraft = {};
   assignmentOriginView = originView || 'dashboard';
   const existingSub = allSubmissions[activeAssignmentId]?.[me.id];
   draftFiles = Array.isArray(existingSub?.files) ? structuredClone(existingSub.files) : [];
@@ -841,7 +844,7 @@ function renderDashboard(me) {
     };
     el.onclick = go;
     el.onkeydown = (ev) => {
-      if (ev.key === 'Enter' || ev.key === ' ') {
+      if (ev.target === el && el.getAttribute('role') === 'button' && (ev.key === 'Enter' || ev.key === ' ')) {
         ev.preventDefault();
         go();
       }
@@ -1372,6 +1375,12 @@ function renderAssignmentWork(me, asg) {
   const isGalleryView = assignmentOriginView === 'gallery' && asg.visibility === 'shared';
   const locked = Boolean(asg.closed) || (existingSub?.status === 'graded');
   const canAttachPhoto = asg.kind === 'general' || Boolean(asg.allowedTools?.photo);
+  const draft = workDraft;
+  const text = (!locked && draft.text !== undefined) ? draft.text : existingSub?.text || '';
+  const link = (!locked && draft.link !== undefined) ? draft.link : existingSub?.link || '';
+  const focused = document.activeElement;
+  const editing = !locked && ['st-general-text','st-general-link'].includes(focused?.id);
+  const caret = editing && focused.id === 'st-general-text' ? [focused.selectionStart, focused.selectionEnd] : null;
 
   const grades = existingSub?.questionGrades ? Object.entries(existingSub.questionGrades) : [];
   const totalScore = grades.reduce((sum, [, g]) => sum + (Number(g.score) || 0), 0);
@@ -1419,11 +1428,11 @@ function renderAssignmentWork(me, asg) {
         ${!isGalleryView && asg.kind === 'general' ? `
           <label class="st-field">
             <span>과제 작성 내용</span>
-            <textarea id="st-general-text" rows="5" ${locked ? 'readonly' : ''} placeholder="여기에 과제 내용을 작성하세요.">${esc(existingSub?.text || '')}</textarea>
+            <textarea id="st-general-text" rows="5" ${locked ? 'readonly' : ''} placeholder="여기에 과제 내용을 작성하세요.">${esc(text)}</textarea>
           </label>
           <label class="st-field">
             <span>링크 제출 (선택)</span>
-            <input type="url" id="st-general-link" value="${esc(existingSub?.link || '')}" ${locked ? 'readonly' : ''} placeholder="https://...">
+            <input type="url" id="st-general-link" value="${esc(link)}" ${locked ? 'readonly' : ''} placeholder="https://...">
           </label>
         ` : ''}
 
@@ -1469,6 +1478,18 @@ function renderAssignmentWork(me, asg) {
 
   bindHeaderEvents();
 
+  if (!locked && !isGalleryView && asg.kind === 'general') {
+    for (const field of ['text', 'link']) {
+      const input = document.getElementById('st-general-' + field);
+      input.oninput = () => { draft[field] = input.value; };
+    }
+    if (editing) {
+      const input = document.getElementById(focused.id);
+      input.focus({preventScroll: true});
+      if (caret) input.setSelectionRange(...caret);
+    }
+  }
+
   appEl.querySelector('#st-btn-back').onclick = () => {
     activeAssignmentId = null;
     activeWorksheetCtrl = null;
@@ -1491,7 +1512,8 @@ function renderAssignmentWork(me, asg) {
       activeWorksheetCtrl = mountWorksheetEditor(wsHost, {
         template: asg.template,
         allowedTools: asg.allowedTools,
-        initialAnswer: existingSub?.worksheetData || null,
+        initialAnswer: (!locked && draft.worksheet) || existingSub?.worksheetData || null,
+        onChange: answer => { if (wsHost.isConnected) draft.worksheet = answer; },
         readOnly: locked,
       });
     }
@@ -1525,9 +1547,10 @@ function renderAssignmentWork(me, asg) {
           studentLabel: `${me.number}_${me.name}`,
           file,
         });
+        if (activeAssignmentId !== asg.id || loggedStudentId !== me.id || workDraft !== draft) return;
         draftFiles.push(uploaded);
         showStToast('파일이 업로드되었습니다!');
-        renderAssignmentWork(me, asg);
+        render();
       } catch (err) {
         showStToast(`업로드 실패: ${err.message}`);
       }
@@ -1688,6 +1711,7 @@ async function bootstrapStudentApp() {
 
   if (serverInfo?.config && serverInfo?.classId) {
     try {
+      appEl.dataset.pageQrUrl = buildStudentConnectUrl(serverInfo.config, serverInfo.classId);
       dataMode = 'cloud';
       cloudClient = await connectStudentCloud(serverInfo.config, serverInfo.classId, {
         onClassUpdate: (data) => {
