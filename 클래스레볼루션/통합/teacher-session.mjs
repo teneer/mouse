@@ -12,6 +12,13 @@ export function rememberTeacherRoom(key) {
 }
 export function requireTeacher(){
   protectedPage=true;
+  if (location.protocol === 'https:') {
+    if (!pending) pending = import('../js/teacher-access.mjs').then(async ({enterTeacher}) => {
+      await enterTeacher();
+      acceptTeacherSession();
+    }).catch(error => {pending = undefined; throw error;});
+    return pending;
+  }
   if(localStorage.getItem(sessionKey))return Promise.resolve();
   if(pending)return pending;
   pending=new Promise(resolve=>{

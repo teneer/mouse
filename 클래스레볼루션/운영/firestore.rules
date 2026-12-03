@@ -1,9 +1,72 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function teacher(room) {
-      return request.auth != null && get(/databases/$(database)/documents/teacherAccess/$(request.auth.uid)).data.room == room;
+    function policyPath() {
+      return /databases/$(database)/documents/adminSettings/access;
     }
+    function isVerifiedGoogle() {
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') is string
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function superadmin() {
+      return isVerifiedGoogle()
+        && request.auth.token.email.lower() == 'dongcheones@gmail.com';
+    }
+    function ownsEmail(email) {
+      return isVerifiedGoogle() && request.auth.token.email.lower() == email;
+    }
+    function approvedGoogleTeacher(room) {
+      return isVerifiedGoogle()
+        && (superadmin() || get(/databases/$(database)/documents/teacherEmails/$(request.auth.token.email.lower())).data.room == room);
+    }
+    function isAnonymousSession() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function activeLink(room, key) {
+      let policy = get(policyPath()).data;
+      return policy.requireLogin == false && policy.room == room && policy.linkKey == key;
+    }
+    function linkTeacher(room) {
+      return isAnonymousSession()
+        && activeLink(room, get(/databases/$(database)/documents/teacherSessions/$(request.auth.uid)).data.key);
+    }
+    function teacher(room) {
+      return request.auth != null && (
+        exists(policyPath())
+          ? (room == 'main' && (approvedGoogleTeacher(room) || linkTeacher(room)))
+          : ((room == 'main' && superadmin())
+            || get(/databases/$(database)/documents/teacherAccess/$(request.auth.uid)).data.room == room)
+      );
+    }
+
+    match /adminSettings/access {
+      allow get: if superadmin();
+      allow create, update: if superadmin()
+        && request.resource.data.keys().hasOnly(['room','requireLogin','linkKey'])
+        && request.resource.data.room == 'main'
+        && request.resource.data.requireLogin is bool
+        && request.resource.data.linkKey.matches('[a-f0-9]{64}');
+    }
+    match /teacherEmails/{email} {
+      allow get: if superadmin() || ownsEmail(email);
+      allow list, delete: if superadmin();
+      allow create, update: if superadmin()
+        && email == email.lower()
+        && email.matches('[^@ ]+@[^@ ]+[.][^@ ]+')
+        && request.resource.data.keys().hasOnly(['room'])
+        && request.resource.data.room == 'main';
+    }
+    match /teacherSessions/{uid} {
+      allow get, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if isAnonymousSession() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['room','key'])
+        && request.resource.data.room == 'main'
+        && activeLink(request.resource.data.room, request.resource.data.key);
+    }
+
     match /boardScores/{key} {
       allow get: if key.matches('[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}');
       allow create, update: if teacher(request.resource.data.room)

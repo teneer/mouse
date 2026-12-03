@@ -1,0 +1,34 @@
+:root{color-scheme:light;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#423d31;background:#f3f1e7;line-height:1.55}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+.admin-wrap{width:min(100%,740px);margin-inline:auto;padding:0 clamp(16px,4vw,32px)}
+header{background:#fffdf4;border-bottom:1px solid #dedad0}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.brand strong{display:inline-flex;align-items:center}
+a{color:#405b40;text-underline-offset:3px}
+main{padding-bottom:36px!important}
+h1{font-size:clamp(25px,4vw,32px);margin:24px 0 16px;letter-spacing:-.05em}
+section{background:#fffefa;border:1px solid #dcd8ca;border-radius:16px;padding:clamp(16px,4vw,24px);margin-bottom:12px}
+h2,h3{line-height:1.35;margin:0 0 8px;letter-spacing:-.04em}
+h2{font-size:20px}h3{font-size:16px}
+p{margin:6px 0 12px}
+#status:not(:empty){padding:10px 14px;border-left:4px solid #657d51;background:#f7faf1;overflow-wrap:anywhere}
+#identity,li{overflow-wrap:anywhere}
+button,.button{border:1px solid #d4cfbf;border-radius:9px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:7px 14px;background:#fff;font:inherit;font-weight:650;color:#474132;cursor:pointer;text-decoration:none}
+button.primary{background:#ffd633;border-color:#ddba29;color:#3e350e}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #7c671c;outline-offset:3px}
+.actions,.email-row{display:flex;flex-wrap:wrap;gap:8px}
+fieldset{border:0;padding:0;margin:12px 0}legend,#add-form label{font-weight:700;font-size:14px}
+.choice{display:flex;align-items:flex-start;gap:10px;margin:8px 0;padding:11px 14px;border:1px solid #dedaca;border-radius:10px;cursor:pointer}
+.choice:has(input:checked){border-color:#a5b38a;background:#f3f6e9}
+.choice input{margin-top:5px;accent-color:#607f45}
+.choice small{display:block;color:#605d50;margin-top:2px}
+#link-panel{border-top:1px solid #e0dccc;margin-top:16px;padding-top:14px}
+input[type=email],#manual-copy{width:100%;min-width:0;min-height:44px;background:#fff;color:#433e31;border:1px solid #cfcabb;border-radius:8px;font:inherit;padding:8px 12px}
+.email-row input{flex:1 1 190px}
+#manual-copy{margin-top:10px}
+#teacher-list{padding:0;margin:14px 0 0;list-style:none}
+#teacher-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eae6da}
+#teacher-list li button{flex:none}
