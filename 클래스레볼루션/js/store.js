@@ -244,11 +244,16 @@ class AppStore {
     });
   }
 
-  async initTeacherCloud() {
+  async initTeacherCloud({allowCreate = true} = {}) {
     const {openTeacherStore}=await import('./teacher-cloud.js');
     const remote=await openTeacherStore();
     let record=await remote.read();
     if(!record){
+      if (!allowCreate) {
+        const error = new Error('아직 등록된 학급이 없습니다. 기존 학생 명단이 있는 교사 PC에서 학급을 등록한 뒤 다시 열어 주세요.');
+        error.code = 'classroom/not-registered';
+        throw error;
+      }
       if(!window.confirm('첫 연결입니다. 이 브라우저의 학급을 교사용 Firebase에 등록할까요?'))throw Error('학급 등록을 취소했습니다.');
       await this.init();
       try{record={version:await remote.save(this.state,0),state:this.state};}

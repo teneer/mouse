@@ -29,9 +29,11 @@ const VIEW_CONTAINERS = {
 };
 
 function readInitialMode() {
+  const requested = new URLSearchParams(location.search).get('mode');
+  if (requested !== 'whiteboard' && Object.hasOwn(VIEW_CONTAINERS, requested)) return requested;
   try {
     const saved = localStorage.getItem(LAST_MODE_STORAGE_KEY);
-    if (saved && saved !== 'whiteboard' && VIEW_CONTAINERS[saved]) return saved;
+    if (saved && saved !== 'whiteboard' && Object.hasOwn(VIEW_CONTAINERS, saved)) return saved;
   } catch (_) {}
   return 'students';
 }

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4ec">
+  <title>휴대폰 교사 화면 · 클래스레볼루션</title>
+  <link rel="stylesheet" href="styles/entry.css?v=home-settings-2">
+  <link rel="stylesheet" href="styles/page-qr.css?v=menu2">
+  <link rel="stylesheet" href="styles/mobile.css">
+  <script type="importmap">
+    {"imports":{
+      "./js/teacher-access.mjs":"./js/teacher-access.mjs?v=phone-entry-1",
+      "./js/teacher-cloud.js":"./js/teacher-cloud.js?v=phone-entry-1",
+      "./js/store.js":"./js/store.js?v=phone-entry-1"
+    }}
+  </script>
+  <script type="module" src="js/page-qr.js?v=menu2" data-qr-label="휴대폰 교사"></script>
+</head>
+<body>
+  <header class="phone-header">
+    <div class="phone-width header-content">
+      <div class="phone-brand"><span class="cr-sprout" aria-hidden="true"></span>클래스레볼루션</div>
+      <details id="settings-dialog" hidden>
+        <summary aria-label="교사 메뉴"><span class="menu-dots" aria-hidden="true"></span></summary>
+        <div class="settings-list">
+          <button type="button" data-page-qr>이 화면 접속 QR</button>
+          <a id="mobile-desktop" href="index.html?view=desktop">PC 화면 열기</a>
+          <a href="admin.html">최고관리자 페이지</a>
+          <button type="button" id="mobile-logout">교사 로그아웃</button>
+        </div>
+      </details>
+    </div>
+  </header>
+  <div id="mobile-start" class="phone-width start-screen" role="status">
+    <p>학급을 여는 중입니다…</p>
+    <button type="button" id="mobile-retry" hidden>다시 열기</button>
+  </div>
+  <div id="mobile-app" hidden>
+    <main class="phone-width phone-main">
+      <div class="class-heading">
+        <h1 id="mobile-class-name">우리 학급</h1>
+        <span id="mobile-session-state"></span>
+      </div>
+      <dl class="class-totals">
+        <div class="count-box"><dt>학생 수</dt><dd><strong id="mobile-count">0</strong> 명</dd></div>
+        <div class="egg-box"><dt>학급 황금알</dt><dd><strong id="mobile-eggs">0</strong> 개</dd></div>
+      </dl>
+      <section data-panel="students" aria-labelledby="students-heading">
+        <h2 id="students-heading">학생 목록</h2>
+        <label class="student-search">
+          <span class="search-icon" aria-hidden="true"></span>
+          <span class="visually-hidden">학생 이름 또는 번호 검색</span>
+          <input type="search" id="mobile-search" placeholder="학생 이름 또는 번호 검색" autocomplete="off" enterkeyhint="search">
+        </label>
+        <div id="mobile-students"></div>
+      </section>
+      <section data-panel="scores" aria-labelledby="scores-heading" hidden>
+        <h2 id="scores-heading">학급점수</h2>
+        <h3>모둠점수</h3>
+        <ul id="mobile-groups" class="record-list"></ul>
+        <h3>최근 점수 기록</h3>
+        <ol id="mobile-history" class="record-list"></ol>
+      </section>
+      <section data-panel="tools" aria-labelledby="tools-heading" hidden>
+        <h2 id="tools-heading">수업 도구</h2>
+        <div class="tool-grid">
+          <a class="tool-tile" href="통합/index.html"><img src="assets/visuals/icon-quiz.svg" alt="">수업 리모컨</a>
+          <a class="tool-tile" id="mobile-board" href="../만능칠판8/index.html"><img src="assets/visuals/icon-whiteboard.svg" alt="">만능칠판8</a>
+        </div>
+        <h3>PC 화면에서 열기</h3>
+        <div class="tool-links">
+          <a data-desktop-mode="seats" href="index.html?view=desktop&amp;mode=seats">자리보기</a>
+          <a data-desktop-mode="picker" href="index.html?view=desktop&amp;mode=picker">뽑기</a>
+          <a data-desktop-mode="checklist" href="index.html?view=desktop&amp;mode=checklist">체크표</a>
+          <a data-desktop-mode="bulk" href="index.html?view=desktop&amp;mode=bulk">점수관리</a>
+          <a data-desktop-mode="assignments" href="index.html?view=desktop&amp;mode=assignments">과제</a>
+          <a data-desktop-mode="cyber" href="index.html?view=desktop&amp;mode=cyber">사이버지식정보방</a>
+        </div>
+      </section>
+    </main>
+    <nav class="phone-nav" aria-label="교사 화면 메뉴">
+      <div class="phone-width">
+        <button type="button" data-tab="students" aria-current="page"><span class="nav-icon icon-roster" aria-hidden="true"></span>학생 목록</button>
+        <button type="button" data-tab="scores"><span class="nav-icon icon-scores" aria-hidden="true"></span>학급점수</button>
+        <button type="button" data-tab="tools"><span class="nav-icon icon-tools" aria-hidden="true"></span>수업 도구</button>
+      </div>
+    </nav>
+  </div>
+  <p id="mobile-feedback" role="status" aria-live="polite"></p>
+  <dialog id="mobile-score-dialog" aria-labelledby="mobile-score-title">
+    <form id="mobile-score-form">
+      <h2 id="mobile-score-title">쑥쑥점수 주기</h2>
+      <fieldset class="direction">
+        <legend>점수 종류</legend>
+        <label><input type="radio" name="direction" value="1" checked><span>으쓱</span></label>
+        <label><input type="radio" name="direction" value="-1"><span>머쓱</span></label>
+      </fieldset>
+      <label class="form-field" for="mobile-points">점수</label>
+      <input type="number" id="mobile-points" min="1" max="99" value="1" required inputmode="numeric">
+      <label class="form-field" for="mobile-reason">사유 <small>선택</small></label>
+      <input type="text" id="mobile-reason" maxlength="120" autocomplete="off">
+      <p role="alert" id="mobile-score-error"></p>
+      <div class="form-actions">
+        <button type="button" id="mobile-cancel">취소</button>
+        <button type="submit" id="mobile-save">점수 저장</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="js/mobile.js"></script>
+</body>
+</html>

@@ -87,7 +87,8 @@ async function enter() {
   const hint = fragment.get('teacher')?.trim().toLowerCase() || '';
   const hintedEmail = /^[^\s@]+@[^\s@]+$/.test(hint) ? hint : '';
   let message = '';
-  if ([mainUrl.pathname, new URL('.', mainUrl).pathname].includes(url.pathname) && fragment.has('dev')) {
+  const teacherHomes = [mainUrl.pathname, new URL('.', mainUrl).pathname, new URL('mobile.html', mainUrl).pathname];
+  if (teacherHomes.includes(url.pathname) && fragment.has('dev')) {
     const key = fragment.get('dev');
     url.hash = ''; history.replaceState(history.state, '', url);
     try {

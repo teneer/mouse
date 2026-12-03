@@ -4,23 +4,34 @@ import { doc, getDocFromServer, runTransaction, onSnapshot, Bytes } from "https:
 
 export const logout = logoutAccess;
 
+async function setTeacherQr(db, user) {
+  const qrButton = document.querySelector('#settings-dialog [data-page-qr]');
+  if (!qrButton) return;
+  const mobile = new URL('../mobile.html', import.meta.url);
+  const url = location.pathname === mobile.pathname ? mobile : new URL('../index.html', import.meta.url);
+  const classroom = new URLSearchParams(location.search).get('classroom');
+  if (classroom === '1' || classroom === '0') url.searchParams.set('classroom', classroom);
+  qrButton.dataset.pageQrUrl = url.href;
+  if (user.isAnonymous) {
+    try {
+      const grant = await getDocFromServer(doc(db, 'teacherSessions', user.uid));
+      const key = grant.data()?.key;
+      if (/^[0-9a-f]{64}$/.test(key)) {
+        url.hash = 'dev=' + key;
+        qrButton.textContent = '개발용 교사 접속 QR';
+      }
+    } catch {
+      qrButton.textContent = '교사 로그인 화면 QR';
+    }
+  } else if (user.email) {
+    url.hash = new URLSearchParams({teacher:user.email}).toString();
+  }
+  qrButton.dataset.pageQrUrl = url.href;
+}
+
 export async function openTeacherStore() {
   const {database: db, user} = await enterTeacher();
-  const qrButton = document.querySelector('#settings-dialog [data-page-qr]');
-  if (user.isAnonymous && qrButton) {
-    const grant = await getDocFromServer(doc(db, 'teacherSessions', user.uid));
-    const key = grant.data()?.key;
-    if (/^[0-9a-f]{64}$/.test(key)) {
-      const url = new URL('../index.html', import.meta.url);
-      url.hash = 'dev=' + key;
-      qrButton.dataset.pageQrUrl = url.href;
-      qrButton.textContent = '개발용 교사 접속 QR';
-    }
-  } else if (qrButton && user.email) {
-    const url = new URL('../index.html', import.meta.url);
-    url.hash = new URLSearchParams({teacher:user.email}).toString();
-    qrButton.dataset.pageQrUrl = url.href;
-  }
+  void setTeacherQr(db, user);
   const head = doc(db, "teacherClasses", "main");
   const piece = i => doc(head, "parts", String(i));
   let boardKey;

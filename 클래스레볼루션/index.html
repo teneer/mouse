@@ -6,6 +6,21 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#efeee3">
   <title>클래스레볼루션 · 학급 홈</title>
+  <script>
+    {
+      const query = new URLSearchParams(location.search);
+      const desktopModes = ['students', 'seats', 'growth', 'checklist', 'picker', 'timer', 'bulk', 'assignments', 'cyber'];
+      const desktopRequested = query.get('view') === 'desktop' || query.get('settings') === 'server' || desktopModes.includes(query.get('mode'));
+      const phone = matchMedia('(max-width: 700px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)').matches;
+      if (phone && !desktopRequested) {
+        document.documentElement.dataset.openingMobile = 'true';
+        const target = new URL('mobile.html', location.href);
+        target.search = location.search;
+        target.hash = location.hash;
+        location.replace(target.href);
+      }
+    }
+  </script>
   <link rel="stylesheet" href="styles/base.css?v=20261126u">
   <link rel="stylesheet" href="styles/layout.css?v=lesson-nav-1">
   <link rel="stylesheet" href="styles/students.css?v=20261126u">
@@ -19,15 +34,16 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=20261126u",
-      "./js/teacher-cloud.js": "./js/teacher-cloud.js?v=teacher-access-2",
+      "./js/app.js": "./js/app.js?v=phone-entry-1",
+      "./js/teacher-cloud.js": "./js/teacher-cloud.js?v=phone-entry-1",
+      "./js/teacher-access.mjs": "./js/teacher-access.mjs?v=phone-entry-1",
       "./js/audio.js": "./js/audio.js?v=20261126u",
       "./js/cloud-sync.js": "./js/cloud-sync.js?v=school-session-2",
       "./js/doc-importer.js": "./js/doc-importer.js?v=20261126u",
       "./js/effects.js": "./js/effects.js?v=20261126u",
       "./js/quiz-csv.js": "./js/quiz-csv.js?v=20261126u",
       "./js/score-engine.js": "./js/score-engine.js?v=20261126u",
-      "./js/store.js": "./js/store.js?v=20261126u",
+      "./js/store.js": "./js/store.js?v=phone-entry-1",
       "./js/worksheet-renderer.js": "./js/worksheet-renderer.js?v=20261126u",
       "./js/views/assignments.js": "./js/views/assignments.js?v=board-transfer-1",
       "./js/views/bulk-score.js": "./js/views/bulk-score.js?v=20261126u",
@@ -135,6 +151,7 @@
           <div class="dialog-body">
             <div class="class-settings-links">
               <button type="button" data-page-qr>이 화면 접속 QR</button>
+              <a id="mobile-home-link" href="mobile.html">휴대폰 화면</a>
               <button type="button" id="server-settings-open">수업 서버 설정</button>
               <a id="cloud-home-link" href="?classroom=1">Firebase 교사 학급 열기</a>
               <a href="admin.html">최고관리자 페이지</a>
@@ -414,26 +431,37 @@
     </dialog>
   <script type="module">
     import {requireTeacher,logoutTeacher} from './통합/teacher-session.mjs';
-    const {useCloudHome} = await import('./통합/cloud-home.mjs');
-    const useFirestore = useCloudHome();
-    if (!useFirestore) await requireTeacher();
-    document.getElementById('teacher-logout').onclick=logoutTeacher;
-    const settings=document.getElementById('server-settings');
-    async function openSettings(){await import('./통합/firebase-admin.js');if(!settings.open)settings.showModal();}
-    document.getElementById('server-settings-open').onclick=openSettings;
-    document.getElementById('server-settings-close').onclick=()=>settings.close();
-    const start=document.getElementById('home-start');
-    try {
-      const {ready}=await import('./js/app.js?v=cloud-default-2');
-      await ready;
-      document.getElementById('stage-viewport')?.removeAttribute('inert');
-      start.hidden=true;
-    } catch(error) {
-      console.error(error);
-      start.querySelector('p').textContent=error.message || '학급 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
-      const retry=start.querySelector('button');retry.hidden=false;retry.onclick=()=>location.reload();
+    if (!document.documentElement.dataset.openingMobile) await openDesktop();
+
+    async function openDesktop() {
+      const {useCloudHome} = await import('./통합/cloud-home.mjs');
+      const useFirestore = useCloudHome();
+      const classroom = new URLSearchParams(location.search).get('classroom');
+      if (classroom === '0' || classroom === '1') {
+        const link = document.getElementById('mobile-home-link');
+        const url = new URL(link.href);
+        url.searchParams.set('classroom', classroom);
+        link.href = url.href;
+      }
+      if (!useFirestore) await requireTeacher();
+      document.getElementById('teacher-logout').onclick=logoutTeacher;
+      const settings=document.getElementById('server-settings');
+      async function openSettings(){await import('./통합/firebase-admin.js');if(!settings.open)settings.showModal();}
+      document.getElementById('server-settings-open').onclick=openSettings;
+      document.getElementById('server-settings-close').onclick=()=>settings.close();
+      const start=document.getElementById('home-start');
+      try {
+        const {ready}=await import('./js/app.js');
+        await ready;
+        document.getElementById('stage-viewport')?.removeAttribute('inert');
+        start.hidden=true;
+      } catch(error) {
+        console.error(error);
+        start.querySelector('p').textContent=error.message || '학급 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
+        const retry=start.querySelector('button');retry.hidden=false;retry.onclick=()=>location.reload();
+      }
+      if(new URLSearchParams(location.search).get('settings')==='server')await openSettings();
     }
-    if(new URLSearchParams(location.search).get('settings')==='server')await openSettings();
   </script>
 </body>
 </html>
